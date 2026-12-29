@@ -6,47 +6,49 @@ interface FooterProps {
 
 export function Footer({ onOpenAction }: FooterProps) {
   return (
-    <footer className="border-t border-[#E5E7EB] bg-white">
-      <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
+    <footer className="border-t border-[#E5E7EB] bg-white px-4 py-14 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-7xl">
         <div className="grid grid-cols-2 gap-10 md:grid-cols-12">
-          <div className="col-span-2 md:col-span-4">
+          <div className="col-span-2 md:col-span-5">
             <a href="#top" className="inline-flex items-center gap-2.5 text-[#0B0F19]">
-              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[#0B0F19] text-sm font-bold text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[#0B0F19] text-sm font-extrabold text-white">
                 S
               </span>
-              <span className="text-[17px] font-bold tracking-[-0.025em]">Senddly</span>
+              <span className="text-[19px] font-extrabold tracking-[-0.03em]">
+                Senddly<span className="text-[#059669]">.</span>
+              </span>
             </a>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-[#4B5563]">
-              Reliable parcel dispatch across Lagos, Abuja, and Port Harcourt with upfront
-              pricing and verified PIN handover.
+              Verified parcel dispatch across Lagos, Abuja, and Port Harcourt with upfront
+              pricing and 4-digit PIN handover.
             </p>
           </div>
 
           <div className="md:col-span-2">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748B]">
-              Platform
+            <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#64748B]">
+              Product
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-[#4B5563]">
               <li>
-                <a href="#roles" className="hover:text-[#0B0F19]">
+                <a href="#comparison" className="hover:text-[#0B0F19]">
                   How it works
                 </a>
               </li>
               <li>
-                <a href="#vehicles" className="hover:text-[#0B0F19]">
-                  Vehicles
+                <a href="#walkthrough" className="hover:text-[#0B0F19]">
+                  App tour
                 </a>
               </li>
               <li>
-                <a href="#product" className="hover:text-[#0B0F19]">
-                  Live dispatch
+                <a href="#cities" className="hover:text-[#0B0F19]">
+                  Cities
                 </a>
               </li>
             </ul>
           </div>
 
           <div className="md:col-span-3">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748B]">
+            <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#64748B]">
               Riders &amp; Fleets
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-[#4B5563]">
@@ -71,9 +73,9 @@ export function Footer({ onOpenAction }: FooterProps) {
             </ul>
           </div>
 
-          <div className="md:col-span-3">
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748B]">
-              Cities
+          <div className="md:col-span-2">
+            <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#64748B]">
+              Hubs
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-[#4B5563]">
               <li>Lagos</li>
@@ -83,9 +85,9 @@ export function Footer({ onOpenAction }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col justify-between gap-3 border-t border-[#E5E7EB] pt-6 text-xs text-[#64748B] sm:flex-row">
+        <div className="mt-12 flex flex-col justify-between gap-2 border-t border-[#E5E7EB] pt-6 text-xs text-[#64748B] sm:flex-row">
           <p>&copy; 2026 Senddly. All rights reserved.</p>
-          <p>Upfront pricing | Verified PIN handover</p>
+          <p className="font-mono text-[11px]">Upfront pricing / Verified PIN handover</p>
         </div>
       </div>
     </footer>

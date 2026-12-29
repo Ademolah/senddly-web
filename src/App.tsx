@@ -1,12 +1,13 @@
 import { useState } from 'react';
+import { AppWalkthrough } from './components/AppWalkthrough';
+import { CityHubsSection } from './components/CityHubsSection';
+import { ComparisonFlow } from './components/ComparisonFlow';
+import { CourierBanner } from './components/CourierBanner';
 import { DownloadModal } from './components/DownloadModal';
-import { FleetAndCitiesSection } from './components/FleetAndCitiesSection';
 import { Footer } from './components/Footer';
 import { Hero } from './components/Hero';
 import { Navbar } from './components/Navbar';
-import { ProductShowcase } from './components/ProductShowcase';
-import { RoleSwitchSection } from './components/RoleSwitchSection';
-import { VehicleGrid } from './components/VehicleGrid';
+import { ParcelStats } from './components/ParcelStats';
 import type { ActionMode } from './data/siteContent';
 
 export function App() {
@@ -23,10 +24,11 @@ export function App() {
       <Navbar onOpenAction={openAction} />
       <main>
         <Hero onOpenAction={openAction} />
-        <RoleSwitchSection onOpenAction={openAction} />
-        <VehicleGrid />
-        <ProductShowcase />
-        <FleetAndCitiesSection onOpenAction={openAction} />
+        <ParcelStats />
+        <ComparisonFlow onOpenAction={openAction} />
+        <AppWalkthrough onOpenAction={openAction} />
+        <CityHubsSection onOpenAction={openAction} />
+        <CourierBanner onOpenAction={openAction} />
       </main>
       <Footer onOpenAction={openAction} />
       <DownloadModal
