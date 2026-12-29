@@ -76,7 +76,7 @@ export function AppWalkthrough() {
           </h2>
           <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#4B5563] sm:text-base">
             Inside the Senddly mobile app, every delivery moves cleanly from vehicle selection
-            and upfront bids to gate chat and PIN-verified drop-off.
+            and upfront bids to gate chat and confirmed drop-off.
           </p>
 
           <div
@@ -187,8 +187,8 @@ export function AppWalkthrough() {
           </div>
 
           <div className="hidden rounded-lg border border-[#E5E7EB] bg-white px-3.5 py-2.5 lg:absolute lg:bottom-16 lg:right-0 lg:z-10 lg:block">
-            <p className="font-mono text-xs font-bold text-[#047857]">4-digit PIN</p>
-            <p className="text-[11px] text-[#64748B]">Verified custody proof</p>
+            <p className="font-mono text-xs font-bold text-[#047857]">Doorstep proof</p>
+            <p className="text-[11px] text-[#64748B]">Confirmed handover</p>
           </div>
 
           <div className="w-full max-w-[320px] rounded-[28px] border-[6px] border-[#0B0F19] bg-white p-1.5 sm:max-w-[340px]">
@@ -230,7 +230,7 @@ export function AppWalkthrough() {
                     Where are we sending today?
                   </h3>
                   <p className="mt-1.5 text-[11px] leading-relaxed text-[#64748B]">
-                    Upfront rider offers. Verified PIN handover. Live tracking to the doorstep.
+                    Upfront rider offers. Verified handover. Live tracking to the doorstep.
                   </p>
 
                   <button
@@ -432,8 +432,8 @@ export function AppWalkthrough() {
                 </div>
               )}
 
-              {activeStep.id === 'pin' && (
-                <div key="pin" className="animate-panel-enter flex h-full flex-col justify-between pt-4">
+              {activeStep.id === 'confirm' && (
+                <div key="confirm" className="animate-panel-enter flex h-full flex-col justify-between pt-4">
                   <div className="text-center">
                     <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg border border-[#D1FAE5] bg-[#ECFDF5] text-[#059669]">
                       <ShieldCheck className="h-6 w-6" strokeWidth={2} />
@@ -446,23 +446,21 @@ export function AppWalkthrough() {
                     </p>
                   </div>
 
-                  <div className="mt-5 grid grid-cols-4 gap-2">
-                    {['4', '8', '2', '9'].map((digit, i) => (
-                      <div
-                        key={i}
-                        className="flex h-12 items-center justify-center rounded-md border border-[#0B0F19] bg-[#F8F9FA] font-mono text-lg font-bold text-[#0B0F19]"
-                      >
-                        {digit}
-                      </div>
-                    ))}
+                  <div className="mt-5 rounded-lg border border-[#D1FAE5] bg-[#ECFDF5] px-4 py-4 text-center">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#047857]">
+                      Recipient confirmation
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-[#0B0F19]">
+                      Handover logged cleanly
+                    </p>
                   </div>
 
                   <div className="mt-4 grid grid-cols-2 gap-2 border-y border-[#ECEEF2] py-3 text-left">
                     <div>
-                      <p className="font-mono text-[9px] uppercase text-[#94A3B8]">Handover</p>
+                      <p className="font-mono text-[9px] uppercase text-[#94A3B8]">Status</p>
                       <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#047857]">
                         <Lock className="h-3 w-3" />
-                        PIN Matched
+                        Verified
                       </p>
                     </div>
                     <div>
@@ -490,8 +488,8 @@ export function AppWalkthrough() {
               <p className="text-[11px] text-[#64748B]">3 launch hubs</p>
             </div>
             <div className="rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-3 py-2.5">
-              <p className="font-mono text-xs font-bold text-[#047857]">4-digit PIN</p>
-              <p className="text-[11px] text-[#64748B]">Verified handover</p>
+              <p className="font-mono text-xs font-bold text-[#047857]">Doorstep proof</p>
+              <p className="text-[11px] text-[#64748B]">Confirmed handover</p>
             </div>
           </div>
         </div>

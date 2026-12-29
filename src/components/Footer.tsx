@@ -12,7 +12,7 @@ export function Footer() {
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-[#4B5563]">
               Verified parcel dispatch across Lagos, Abuja, and Port Harcourt with upfront
-              pricing and 4-digit PIN handover.
+              pricing and confirmed doorstep delivery.
             </p>
           </div>
 

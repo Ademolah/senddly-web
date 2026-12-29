@@ -25,9 +25,9 @@ export function RidersPage() {
             </span>
           </h1>
           <p className="mt-5 max-w-2xl text-sm leading-relaxed text-[#4B5563] sm:text-base">
-            Complete KYC verification once, navigate with your preferred map app, protect
-            every drop-off with a 4-digit recipient PIN, and withdraw directly to your
-            matched bank account.
+            Complete onboarding verification once, navigate with your preferred map app,
+            protect every drop-off with confirmed recipient handover, and withdraw directly
+            to your matched bank account.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -42,7 +42,7 @@ export function RidersPage() {
               href="#requirements"
               className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-[#D1D5DB] bg-white px-6 text-sm font-semibold text-[#0B0F19] hover:border-[#0B0F19]"
             >
-              View KYC checklist
+              What to prepare
             </a>
           </div>
         </div>
@@ -58,13 +58,13 @@ export function RidersPage() {
             },
             {
               icon: ShieldCheck,
-              title: 'Dispute-free PIN handover',
-              detail: 'Every delivery records recipient PIN confirmation before closing.',
+              title: 'Dispute-free handover',
+              detail: 'Every delivery logs recipient confirmation before closing.',
             },
             {
               icon: Wallet,
               title: 'Verified bank payouts',
-              detail: 'Withdraw directly to your approved bank account matched to your KYC profile.',
+              detail: 'Withdraw directly to your approved bank account matched to your profile.',
             },
           ].map((item) => {
             const Icon = item.icon;
@@ -113,7 +113,7 @@ export function RidersPage() {
       >
         <div className="mx-auto max-w-4xl">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#64748B]">
-            KYC checklist
+            Registration checklist
           </p>
           <h2 className="mt-3 text-3xl font-bold tracking-[-0.025em] text-[#0B0F19]">
             What to prepare before going online.
@@ -132,6 +132,11 @@ export function RidersPage() {
               </div>
             ))}
           </div>
+
+          <p className="mt-5 rounded-lg border border-[#D1FAE5] bg-[#ECFDF5] px-4 py-3 text-xs leading-relaxed text-[#047857]">
+            Once approved, every completed trip uses a one-time 4-digit recipient handover PIN
+            to protect you against drop-off disputes.
+          </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link

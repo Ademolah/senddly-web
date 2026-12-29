@@ -45,7 +45,7 @@ export function AppTourPage() {
             </span>
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#4B5563] sm:text-base">
-            Sender booking, rider dispatch, in-app gate chat, and 4-digit PIN closure live in
+            Sender booking, rider dispatch, in-app gate chat, and confirmed drop-offs live in
             one clean Android and iOS experience.
           </p>
         </div>
@@ -88,7 +88,7 @@ export function AppTourPage() {
               Set up your account now and sign in directly on mobile.
             </h2>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#94A3B8] sm:text-base">
-              One verified Senddly email covers sender bookings, rider KYC onboarding, and
+              One verified Senddly email covers sender bookings, rider onboarding, and
               fleet management across web and mobile.
             </p>
           </div>

@@ -28,7 +28,7 @@ export function CitiesPage() {
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-[#94A3B8] sm:text-base">
             Every active hub supports upfront Bike, Van, and Truck offers, street-level
-            address autocomplete, per-trip gate chat, and 4-digit PIN closure.
+            address autocomplete, per-trip gate chat, and confirmed delivery.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-2.5">

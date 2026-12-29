@@ -28,17 +28,17 @@ export function LegalPage({ doc }: LegalPageProps) {
                 <h2 className="text-base font-bold text-[#0B0F19]">1. Platform scope</h2>
                 <p className="mt-2">
                   Senddly connects senders, independent couriers, and fleet partners across
-                  Lagos, Abuja, and Port Harcourt for parcel pickup, transit, and PIN-verified
+                  Lagos, Abuja, and Port Harcourt for parcel pickup, transit, and confirmed
                   delivery handover.
                 </p>
               </section>
               <section>
                 <h2 className="text-base font-bold text-[#0B0F19]">
-                  2. Upfront offers &amp; handover PIN
+                  2. Upfront offers &amp; delivery confirmation
                 </h2>
                 <p className="mt-2">
                   Senders review and accept displayed Naira fares prior to dispatch. Shipments
-                  close only upon entry of the recipient 4-digit handover PIN.
+                  close only upon recipient handover confirmation.
                 </p>
               </section>
               <section>
@@ -59,24 +59,24 @@ export function LegalPage({ doc }: LegalPageProps) {
                 </h2>
                 <p className="mt-2">
                   Senddly processes account contact details (name, email, phone), delivery
-                  addresses, and for riders/fleets, identity and vehicle KYC records required
-                  for platform safety and payout compliance.
+                  addresses, and for riders/fleets, identity and vehicle records required for
+                  platform safety and payout compliance.
                 </p>
               </section>
               <section>
                 <h2 className="text-base font-bold text-[#0B0F19]">
-                  2. Protection of sensitive identifiers
+                  2. Protection of verification records
                 </h2>
                 <p className="mt-2">
-                  Sensitive identity values such as NIN references are protected via
-                  server-side hashing and restricted operations review logs.
+                  Sensitive verification records are protected with restricted access controls
+                  and operations audit logging.
                 </p>
               </section>
               <section>
                 <h2 className="text-base font-bold text-[#0B0F19]">3. Communications</h2>
                 <p className="mt-2">
-                  Email addresses are used for authentication codes (6-digit OTPs), account
-                  notices, and transactional shipment or payout receipts.
+                  Email addresses are used for authentication codes, account notices, and
+                  transactional shipment or payout receipts.
                 </p>
               </section>
             </>

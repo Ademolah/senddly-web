@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import {
@@ -13,6 +13,7 @@ import {
   KeyRound,
   LogOut,
   Package,
+  RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
@@ -21,13 +22,25 @@ import {
   type ActionMode,
   type CityCode,
 } from '../data/siteContent';
+import {
+  ApiClientError,
+  bootstrapBackendProfile,
+  fetchMe,
+  isApiConfigured,
+  type BackendRole,
+  type BackendUserProfile,
+  type BackendWalletSummary,
+  type BootstrapPayload,
+} from '../lib/api';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 type AuthView = 'login' | 'signup' | 'verify' | 'forgot';
+type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 function parseRole(raw: string | null): ActionMode {
-  if (raw === 'rider' || raw === 'deliver') return 'deliver';
-  if (raw === 'fleet') return 'fleet';
+  const normalized = (raw ?? '').toLowerCase();
+  if (normalized === 'rider' || normalized === 'deliver') return 'deliver';
+  if (normalized === 'fleet' || normalized === 'fleet_owner') return 'fleet';
   return 'send';
 }
 
@@ -42,14 +55,82 @@ function parseView(raw: string | null): AuthView {
   return 'login';
 }
 
-function roleLabel(role: ActionMode): string {
-  return AUTH_ROLE_META[role].label;
+function sanitizeNigerianPhoneDigits(raw: string): string {
+  let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('234') && digits.length > 10) {
+    digits = digits.slice(3);
+  }
+  digits = digits.replace(/^0+/, '');
+  return digits.slice(0, 10);
+}
+
+function roleToBackendEnum(role: ActionMode): BackendRole {
+  if (role === 'deliver') return 'RIDER';
+  if (role === 'fleet') return 'FLEET_OWNER';
+  return 'SENDER';
+}
+
+function normalizeBackendRole(raw: unknown): BackendRole {
+  const val = String(raw ?? 'SENDER').toUpperCase();
+  if (val === 'RIDER') return 'RIDER';
+  if (val === 'FLEET' || val === 'FLEET_OWNER') return 'FLEET_OWNER';
+  if (val === 'MERCHANT') return 'MERCHANT';
+  return 'SENDER';
+}
+
+function backendRoleToActionMode(role: BackendRole): ActionMode {
+  if (role === 'RIDER') return 'deliver';
+  if (role === 'FLEET_OWNER') return 'fleet';
+  return 'send';
+}
+
+function formatBackendRoleLabel(role: BackendRole): string {
+  if (role === 'RIDER') return 'Rider';
+  if (role === 'FLEET_OWNER') return 'Fleet operator';
+  if (role === 'MERCHANT') return 'Merchant';
+  return 'Sender';
 }
 
 function cityName(code: CityCode): string {
   if (code === 'ABV') return 'Abuja';
   if (code === 'PHC') return 'Port Harcourt';
   return 'Lagos';
+}
+
+function buildBootstrapPayloadFromSession(nextSession: Session): BootstrapPayload | null {
+  const meta = nextSession.user.user_metadata ?? {};
+  const rawPhone = String(meta.phone ?? meta.phone_number ?? nextSession.user.phone ?? '').trim();
+  const digitsOnly = rawPhone.replace(/\D/g, '');
+  if (digitsOnly.length < 10) {
+    return null;
+  }
+
+  const rawFirst = String(meta.first_name ?? meta.firstName ?? '').trim();
+  const rawLast = String(meta.last_name ?? meta.lastName ?? '').trim();
+  const rawFull = String(meta.full_name ?? meta.fullName ?? '').trim();
+
+  const hasSplit = rawFirst.length >= 2 && rawLast.length >= 2;
+  const fallbackFull = rawFull.length >= 2 ? rawFull : '';
+
+  if (!hasSplit && !fallbackFull) {
+    return null;
+  }
+
+  const payload: BootstrapPayload = {
+    phoneNumber: rawPhone.startsWith('+') ? rawPhone : `+${digitsOnly}`,
+    email: nextSession.user.email ?? undefined,
+    role: normalizeBackendRole(meta.account_type ?? meta.role),
+  };
+
+  if (hasSplit) {
+    payload.firstName = rawFirst.slice(0, 80);
+    payload.lastName = rawLast.slice(0, 80);
+    payload.fullName = (fallbackFull || `${rawFirst} ${rawLast}`).slice(0, 160);
+  } else {
+    payload.fullName = fallbackFull.slice(0, 160);
+  }
+
+  return payload;
 }
 
 export function AuthPage() {
@@ -59,9 +140,10 @@ export function AuthPage() {
   const [role, setRole] = useState<ActionMode>(() => parseRole(searchParams.get('role')));
   const [city, setCity] = useState<CityCode>(() => parseCity(searchParams.get('city')));
 
-  const [fullName, setFullName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [companyName, setCompanyName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [phoneDigits, setPhoneDigits] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -76,21 +158,135 @@ export function AuthPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [checkingSession, setCheckingSession] = useState(isSupabaseConfigured);
 
+  const [backendProfile, setBackendProfile] = useState<BackendUserProfile | null>(null);
+  const [backendWallet, setBackendWallet] = useState<BackendWalletSummary | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const [syncError, setSyncError] = useState('');
+
+  const explicitAuthRef = useRef(false);
+  const syncInFlightRef = useRef<string | null>(null);
+  const syncedUserIdRef = useRef<string | null>(null);
+
   useEffect(() => {
     setView(parseView(searchParams.get('mode')));
     if (searchParams.get('role')) setRole(parseRole(searchParams.get('role')));
     if (searchParams.get('city')) setCity(parseCity(searchParams.get('city')));
   }, [searchParams]);
 
+  const syncBackendSession = useCallback(
+    async (
+      activeSession: Session,
+      explicitPayload?: BootstrapPayload,
+      preferBootstrap = false
+    ) => {
+      const userId = activeSession.user.id;
+      if (syncInFlightRef.current === userId) return;
+      if (!isApiConfigured) {
+        setSyncStatus('error');
+        setSyncError('VITE_API_URL is not configured in this environment.');
+        return;
+      }
+
+      syncInFlightRef.current = userId;
+      setSyncStatus('syncing');
+      setSyncError('');
+
+      const token = activeSession.access_token;
+
+      try {
+        if (preferBootstrap) {
+          const payload = explicitPayload ?? buildBootstrapPayloadFromSession(activeSession);
+          if (!payload) {
+            setSyncStatus('error');
+            setSyncError(
+              'Missing name or phone details to finish profile setup. Open the Senddly mobile app to complete setup.'
+            );
+            return;
+          }
+
+          try {
+            const created = await bootstrapBackendProfile(token, payload);
+            setBackendProfile(created);
+            setBackendWallet(null);
+            syncedUserIdRef.current = userId;
+            setSyncStatus('synced');
+            return;
+          } catch (err) {
+            if (err instanceof ApiClientError && err.status === 409) {
+              const me = await fetchMe(token);
+              setBackendProfile(me.user);
+              setBackendWallet(me.wallet);
+              syncedUserIdRef.current = userId;
+              setSyncStatus('synced');
+              return;
+            }
+            throw err;
+          }
+        }
+
+        try {
+          const me = await fetchMe(token);
+          setBackendProfile(me.user);
+          setBackendWallet(me.wallet);
+          syncedUserIdRef.current = userId;
+          setSyncStatus('synced');
+          return;
+        } catch (err) {
+          const missingProfile =
+            err instanceof ApiClientError &&
+            (err.status === 404 ||
+              /profile|not found|no row|bootstrap/i.test(`${err.code} ${err.message}`));
+
+          if (!missingProfile) {
+            throw err;
+          }
+
+          const payload = explicitPayload ?? buildBootstrapPayloadFromSession(activeSession);
+          if (!payload) {
+            setSyncStatus('error');
+            setSyncError(
+              'Your login works, but your Senddly profile is incomplete. Sign into the mobile app to finish setup.'
+            );
+            return;
+          }
+
+          const created = await bootstrapBackendProfile(token, payload);
+          setBackendProfile(created);
+          setBackendWallet(null);
+          syncedUserIdRef.current = userId;
+          setSyncStatus('synced');
+        }
+      } catch (err) {
+        setSyncStatus('error');
+        setSyncError(
+          err instanceof Error
+            ? err.message
+            : 'Could not sync your Senddly profile right now.'
+        );
+      } finally {
+        syncInFlightRef.current = null;
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     if (!supabase) return;
     let mounted = true;
+
     supabase.auth
       .getSession()
       .then(({ data }) => {
         if (!mounted) return;
         setSession(data.session);
         setCheckingSession(false);
+        if (
+          data.session &&
+          !explicitAuthRef.current &&
+          syncedUserIdRef.current !== data.session.user.id
+        ) {
+          void syncBackendSession(data.session, undefined, false);
+        }
       })
       .catch(() => {
         if (!mounted) return;
@@ -98,8 +294,23 @@ export function AuthPage() {
       });
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
+      (event, nextSession) => {
         setSession(nextSession);
+        if (event === 'SIGNED_OUT' || !nextSession) {
+          syncedUserIdRef.current = null;
+          syncInFlightRef.current = null;
+          setBackendProfile(null);
+          setBackendWallet(null);
+          setSyncStatus('idle');
+          setSyncError('');
+          return;
+        }
+        if (
+          !explicitAuthRef.current &&
+          syncedUserIdRef.current !== nextSession.user.id
+        ) {
+          void syncBackendSession(nextSession, undefined, false);
+        }
       }
     );
 
@@ -107,7 +318,7 @@ export function AuthPage() {
       mounted = false;
       authListener.subscription.unsubscribe();
     };
-  }, []);
+  }, [syncBackendSession]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -145,14 +356,23 @@ export function AuthPage() {
     }
 
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: cleanEmail,
-      password,
-    });
-    setLoading(false);
-
-    if (error) {
-      setErrorMessage(error.message);
+    explicitAuthRef.current = true;
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
+      if (error) {
+        setErrorMessage(error.message);
+        return;
+      }
+      if (data.session) {
+        setSession(data.session);
+        await syncBackendSession(data.session, undefined, false);
+      }
+    } finally {
+      explicitAuthRef.current = false;
+      setLoading(false);
     }
   };
 
@@ -168,12 +388,24 @@ export function AuthPage() {
       return;
     }
 
-    const cleanName = fullName.trim();
+    const cleanFirstName = firstName.trim();
+    const cleanLastName = lastName.trim();
     const cleanEmail = email.trim();
-    const cleanPhone = phone.trim();
 
-    if (!cleanName || !cleanEmail || !cleanPhone) {
-      setErrorMessage('Complete your full name, phone number, and email address.');
+    if (cleanFirstName.length < 2 || cleanLastName.length < 2) {
+      setErrorMessage('First name and last name must each be at least 2 characters.');
+      return;
+    }
+    if (cleanFirstName.length > 80 || cleanLastName.length > 80) {
+      setErrorMessage('Names must be 80 characters or fewer.');
+      return;
+    }
+    if (!/^[1-9]\d{9}$/.test(phoneDigits)) {
+      setErrorMessage('Enter 10 digits after +234, starting with a non-zero digit.');
+      return;
+    }
+    if (!cleanEmail) {
+      setErrorMessage('Enter a valid email address.');
       return;
     }
     if (role === 'fleet' && !companyName.trim()) {
@@ -189,38 +421,61 @@ export function AuthPage() {
       return;
     }
 
+    const fullPhone = `+234${phoneDigits}`;
+    const fullName = `${cleanFirstName} ${cleanLastName}`;
+    const backendRole = roleToBackendEnum(role);
+
     setLoading(true);
-    const { data, error } = await supabase.auth.signUp({
-      email: cleanEmail,
-      password,
-      options: {
-        data: {
-          full_name: cleanName,
-          phone: cleanPhone,
-          account_type: role === 'deliver' ? 'RIDER' : role === 'fleet' ? 'FLEET' : 'SENDER',
-          hub_city: city,
-          company_name: role === 'fleet' ? companyName.trim() : null,
+    explicitAuthRef.current = true;
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          data: {
+            first_name: cleanFirstName,
+            last_name: cleanLastName,
+            full_name: fullName,
+            phone: fullPhone,
+            account_type: backendRole,
+            hub_city: city,
+            company_name: role === 'fleet' ? companyName.trim() : null,
+          },
         },
-      },
-    });
-    setLoading(false);
+      });
 
-    if (error) {
-      setErrorMessage(error.message);
-      return;
+      if (error) {
+        setErrorMessage(error.message);
+        return;
+      }
+
+      if (data.session) {
+        setSession(data.session);
+        await syncBackendSession(
+          data.session,
+          {
+            phoneNumber: fullPhone,
+            firstName: cleanFirstName,
+            lastName: cleanLastName,
+            fullName,
+            email: cleanEmail,
+            role: backendRole,
+          },
+          true
+        );
+        return;
+      }
+
+      setOtpToken('');
+      setResendCooldown(60);
+      setInfoMessage(
+        `We sent a 6-digit verification code to ${cleanEmail}. Enter it below to confirm your account.`
+      );
+      setView('verify');
+    } finally {
+      explicitAuthRef.current = false;
+      setLoading(false);
     }
-
-    if (data.session) {
-      setSession(data.session);
-      return;
-    }
-
-    setOtpToken('');
-    setResendCooldown(60);
-    setInfoMessage(
-      `We sent a 6-digit verification code to ${cleanEmail}. Enter it below to confirm your account.`
-    );
-    setView('verify');
   };
 
   const handleVerifyOtp = async (event: FormEvent<HTMLFormElement>) => {
@@ -237,23 +492,47 @@ export function AuthPage() {
     }
 
     setLoading(true);
-    const { data, error } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token: cleanToken,
-      type: 'signup',
-    });
-    setLoading(false);
+    explicitAuthRef.current = true;
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: email.trim(),
+        token: cleanToken,
+        type: 'signup',
+      });
 
-    if (error) {
-      setErrorMessage(error.message);
-      return;
-    }
+      if (error) {
+        setErrorMessage(error.message);
+        return;
+      }
 
-    if (data.session) {
-      setSession(data.session);
-    } else {
-      setInfoMessage('Email confirmed. You can now sign in with your password.');
-      switchMode('login');
+      if (data.session) {
+        const cleanFirstName = firstName.trim();
+        const cleanLastName = lastName.trim();
+        const hasLocalFields =
+          cleanFirstName.length >= 2 &&
+          cleanLastName.length >= 2 &&
+          /^[1-9]\d{9}$/.test(phoneDigits);
+
+        const explicitPayload: BootstrapPayload | undefined = hasLocalFields
+          ? {
+              phoneNumber: `+234${phoneDigits}`,
+              firstName: cleanFirstName,
+              lastName: cleanLastName,
+              fullName: `${cleanFirstName} ${cleanLastName}`,
+              email: email.trim(),
+              role: roleToBackendEnum(role),
+            }
+          : undefined;
+
+        setSession(data.session);
+        await syncBackendSession(data.session, explicitPayload, true);
+      } else {
+        setInfoMessage('Email confirmed. You can now sign in with your password.');
+        switchMode('login');
+      }
+    } finally {
+      explicitAuthRef.current = false;
+      setLoading(false);
     }
   };
 
@@ -312,23 +591,36 @@ export function AuthPage() {
   const handleSignOut = async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
+    syncedUserIdRef.current = null;
+    syncInFlightRef.current = null;
     setSession(null);
+    setBackendProfile(null);
+    setBackendWallet(null);
+    setSyncStatus('idle');
+    setSyncError('');
     setPassword('');
     setOtpToken('');
   };
 
   const activeMeta = AUTH_ROLE_META[role];
-  const sessionAccountType = String(
-    session?.user.user_metadata?.account_type || 'SENDER'
-  ).toUpperCase();
-  const sessionRole: ActionMode =
-    sessionAccountType === 'RIDER'
-      ? 'deliver'
-      : sessionAccountType === 'FLEET'
-        ? 'fleet'
-        : 'send';
+  const resolvedBackendRole = normalizeBackendRole(
+    backendProfile?.role ??
+      session?.user.user_metadata?.account_type ??
+      session?.user.user_metadata?.role ??
+      'SENDER'
+  );
+  const sessionRole = backendRoleToActionMode(resolvedBackendRole);
   const sessionCity = parseCity(
     String(session?.user.user_metadata?.hub_city || 'LOS')
+  );
+  const displayName = String(
+    backendProfile?.first_name ||
+      backendProfile?.firstName ||
+      backendProfile?.full_name ||
+      backendProfile?.fullName ||
+      session?.user.user_metadata?.first_name ||
+      session?.user.user_metadata?.full_name ||
+      'Senddly member'
   );
 
   return (
@@ -370,7 +662,7 @@ export function AuthPage() {
 
         <div className="hidden items-center justify-between border-t border-[#1F2937] pt-5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#64748B] lg:flex">
           <span>LOS / ABV / PHC</span>
-          <span>Tier 2 NIN / 4-digit PIN</span>
+          <span>Verified riders / Safe handover</span>
         </div>
       </aside>
 
@@ -398,24 +690,61 @@ export function AuthPage() {
             </div>
           ) : session ? (
             <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 sm:p-8">
-              <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#D1FAE5] bg-[#ECFDF5] text-[#059669]">
-                <ShieldCheck className="h-5 w-5" />
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#D1FAE5] bg-[#ECFDF5] text-[#059669]">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+
+                {syncStatus === 'synced' && (
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#D1FAE5] bg-[#ECFDF5] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#047857]">
+                    <Check className="h-3 w-3" strokeWidth={2.5} />
+                    Profile synced
+                  </span>
+                )}
+                {syncStatus === 'syncing' && (
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E5E7EB] bg-[#F8F9FA] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#4B5563]">
+                    <RefreshCw className="h-3 w-3 animate-spin" />
+                    Syncing...
+                  </span>
+                )}
+                {syncStatus === 'error' && (
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#92400E]">
+                    <AlertCircle className="h-3 w-3" />
+                    Sync needed
+                  </span>
+                )}
               </div>
 
               <p className="mt-4 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#047857]">
                 Signed in
               </p>
               <h2 className="mt-1 text-2xl font-bold tracking-[-0.025em] text-[#0B0F19]">
-                Welcome, {String(session.user.user_metadata?.full_name || 'Senddly member')}
+                Welcome, {displayName}
               </h2>
               <p className="mt-1 text-sm text-[#4B5563]">{session.user.email}</p>
+
+              {syncStatus === 'error' && syncError && (
+                <div className="mt-4 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs leading-relaxed text-[#92400E]">
+                  <p>{syncError}</p>
+                  <button
+                    type="button"
+                    onClick={() => void syncBackendSession(session, undefined, false)}
+                    className="mt-2.5 inline-flex items-center gap-1.5 font-semibold text-[#78350F] underline"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Retry profile sync
+                  </button>
+                </div>
+              )}
 
               <dl className="mt-6 grid grid-cols-2 gap-3 rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] p-4 text-xs">
                 <div>
                   <dt className="font-mono text-[10px] uppercase text-[#64748B]">
                     Account role
                   </dt>
-                  <dd className="mt-1 font-bold text-[#0B0F19]">{roleLabel(sessionRole)}</dd>
+                  <dd className="mt-1 font-bold text-[#0B0F19]">
+                    {formatBackendRoleLabel(resolvedBackendRole)}
+                  </dd>
                 </div>
                 <div>
                   <dt className="font-mono text-[10px] uppercase text-[#64748B]">
@@ -423,6 +752,16 @@ export function AuthPage() {
                   </dt>
                   <dd className="mt-1 font-bold text-[#0B0F19]">{cityName(sessionCity)}</dd>
                 </div>
+                {backendWallet && (
+                  <div className="col-span-2 border-t border-[#E5E7EB] pt-3">
+                    <dt className="font-mono text-[10px] uppercase text-[#64748B]">
+                      Mobile app status
+                    </dt>
+                    <dd className="mt-1 font-bold text-[#047857]">
+                      Wallet ready ({backendWallet.currency || 'NGN'}) - sign in on Android or iOS with these same details
+                    </dd>
+                  </div>
+                )}
               </dl>
 
               <div className="mt-6">
@@ -633,21 +972,45 @@ export function AuthPage() {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label
-                        htmlFor="signup-name"
+                        htmlFor="signup-first-name"
                         className="block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4B5563]"
                       >
-                        Full name
+                        First name
                       </label>
                       <input
-                        id="signup-name"
+                        id="signup-first-name"
                         type="text"
-                        autoComplete="name"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Adeyemi Okafor"
+                        autoComplete="given-name"
+                        minLength={2}
+                        maxLength={80}
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        placeholder="Adeyemi"
                         className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-sm text-[#0B0F19] focus:border-[#0B0F19] focus:outline-none"
                       />
                     </div>
+                    <div>
+                      <label
+                        htmlFor="signup-last-name"
+                        className="block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4B5563]"
+                      >
+                        Last name
+                      </label>
+                      <input
+                        id="signup-last-name"
+                        type="text"
+                        autoComplete="family-name"
+                        minLength={2}
+                        maxLength={80}
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        placeholder="Okafor"
+                        className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-sm text-[#0B0F19] focus:border-[#0B0F19] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label
                         htmlFor="signup-city"
@@ -665,6 +1028,35 @@ export function AuthPage() {
                         <option value="ABV">Abuja (ABV)</option>
                         <option value="PHC">Port Harcourt (PHC)</option>
                       </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="signup-phone"
+                        className="block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4B5563]"
+                      >
+                        Phone number
+                      </label>
+                      <div className="mt-1.5 flex min-h-[44px] items-stretch overflow-hidden rounded-lg border border-[#D1D5DB] bg-white focus-within:border-[#0B0F19]">
+                        <span className="flex select-none items-center border-r border-[#E5E7EB] bg-[#F8F9FA] px-3 font-mono text-xs font-semibold text-[#0B0F19]">
+                          +234
+                        </span>
+                        <input
+                          id="signup-phone"
+                          type="tel"
+                          inputMode="numeric"
+                          autoComplete="tel-national"
+                          maxLength={10}
+                          value={phoneDigits}
+                          onChange={(e) =>
+                            setPhoneDigits(sanitizeNigerianPhoneDigits(e.target.value))
+                          }
+                          placeholder="8012345678"
+                          className="w-full min-w-0 bg-white px-3 font-mono text-sm text-[#0B0F19] placeholder:text-[#94A3B8] focus:outline-none"
+                        />
+                      </div>
+                      <p className="mt-1 text-[10px] text-[#64748B]">
+                        10 digits, no leading 0
+                      </p>
                     </div>
                   </div>
 
@@ -687,41 +1079,22 @@ export function AuthPage() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="signup-phone"
-                        className="block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4B5563]"
-                      >
-                        Phone number
-                      </label>
-                      <input
-                        id="signup-phone"
-                        type="tel"
-                        autoComplete="tel"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+234 800 000 0000"
-                        className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-sm text-[#0B0F19] focus:border-[#0B0F19] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="signup-email"
-                        className="block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4B5563]"
-                      >
-                        Email address
-                      </label>
-                      <input
-                        id="signup-email"
-                        type="email"
-                        autoComplete="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="you@domain.com"
-                        className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-sm text-[#0B0F19] focus:border-[#0B0F19] focus:outline-none"
-                      />
-                    </div>
+                  <div>
+                    <label
+                      htmlFor="signup-email"
+                      className="block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4B5563]"
+                    >
+                      Email address
+                    </label>
+                    <input
+                      id="signup-email"
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@domain.com"
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-sm text-[#0B0F19] focus:border-[#0B0F19] focus:outline-none"
+                    />
                   </div>
 
                   <div>

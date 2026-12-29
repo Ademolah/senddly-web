@@ -28,7 +28,7 @@ export function HowItWorksPage() {
           </h1>
           <p className="mt-5 max-w-2xl text-sm leading-relaxed text-[#4B5563] sm:text-base">
             From picking the right vehicle size to comparing upfront offers and confirming
-            the 4-digit handover PIN, both sides stay aligned at every milestone.
+            delivery at the doorstep, both sides stay aligned at every milestone.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">

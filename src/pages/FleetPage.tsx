@@ -20,7 +20,7 @@ export function FleetPage() {
           </h1>
           <p className="mt-5 max-w-2xl text-sm leading-relaxed text-[#94A3B8] sm:text-base">
             Built for logistics operators and high-volume brands running multiple vehicles
-            across Lagos, Abuja, and Port Harcourt with structured KYC and audit logging.
+            across Lagos, Abuja, and Port Harcourt with structured vetting and audit logging.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -124,7 +124,7 @@ export function FleetPage() {
               {
                 num: '02',
                 title: 'Prepare vehicles & riders',
-                detail: 'Compile plate numbers, insurance papers, roadworthiness dates, and rider NINs.',
+                detail: 'Compile plate numbers, insurance papers, roadworthiness dates, and rider identity documents.',
               },
               {
                 num: '03',

@@ -34,7 +34,7 @@ export interface ParcelStat {
 
 export interface ProcessStep {
   number: string;
-  key: 'REQUEST' | 'OFFERS' | 'PICKUP' | 'TRANSIT' | 'PIN';
+  key: 'REQUEST' | 'OFFERS' | 'PICKUP' | 'TRANSIT' | 'VERIFY';
   title: string;
   detail: string;
   shortLabel: string;
@@ -43,7 +43,7 @@ export interface ProcessStep {
 
 export interface WalkthroughStep {
   number: string;
-  id: 'book' | 'offers' | 'chat' | 'pin';
+  id: 'book' | 'offers' | 'chat' | 'confirm';
   title: string;
   shortTitle: string;
   detail: string;
@@ -173,7 +173,7 @@ export const HERO_ORDERS: HeroDispatchOrder[] = [
       { x: 264, y: 112 },
       { x: 348, y: 76 },
     ],
-    stageLabel: 'PIN VERIFIED',
+    stageLabel: 'DELIVERED',
     stageIndex: 2,
   },
   {
@@ -216,19 +216,19 @@ export const PARCEL_STATS: ParcelStat[] = [
     barcode: [1, 2, 2, 1, 3, 1, 2, 1, 1, 3, 2, 1],
   },
   {
-    id: 'pin',
+    id: 'handover',
     sku: 'SEC-04',
-    value: '4-digit',
-    label: 'Handover PIN',
-    description: 'Every trip closes only after the recipient confirms the code.',
+    value: 'Verified',
+    label: 'Handover proof',
+    description: 'Every trip closes only after confirmed recipient sign-off.',
     barcode: [3, 1, 1, 2, 1, 3, 1, 2, 2, 1, 1, 2],
   },
   {
-    id: 'kyc',
-    sku: 'OPS-T2',
-    value: 'Tier 2',
-    label: 'Vetted riders',
-    description: 'NIN checks, guarantors, and vehicle papers reviewed before approval.',
+    id: 'screening',
+    sku: 'OPS-ID',
+    value: 'Vetted',
+    label: 'Approved riders',
+    description: 'Identity checks, guarantors, and vehicle papers reviewed before approval.',
     barcode: [2, 2, 1, 3, 1, 1, 2, 3, 1, 2, 1, 1],
   },
 ];
@@ -299,10 +299,10 @@ export const PROCESS_STEPS: ProcessStep[] = [
   },
   {
     number: '05',
-    key: 'PIN',
+    key: 'VERIFY',
     shortLabel: 'Verified',
-    title: 'Verified: closed only with recipient PIN',
-    detail: 'A unique 4-digit handover code locks proof of delivery before completion.',
+    title: 'Verified: confirmed at the doorstep',
+    detail: 'Trips close only after the recipient confirms receipt, locking proof of delivery.',
     etaNote: 'Full shipment receipt archived',
   },
 ];
@@ -334,11 +334,11 @@ export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   },
   {
     number: '04',
-    id: 'pin',
-    title: 'Close with verified PIN handover',
-    shortTitle: 'PIN',
+    id: 'confirm',
+    title: 'Close with confirmed delivery',
+    shortTitle: 'Confirm',
     detail:
-      'Delivery completes only after the recipient reads the 4-digit PIN, giving both sides clean proof of custody.',
+      'Delivery completes only after the recipient confirms receipt, giving both sides clean proof of custody.',
   },
 ];
 
@@ -461,7 +461,7 @@ export const CITY_HUBS: CityHub[] = [
     code: 'FLT',
     name: 'Fleet Partners',
     subtitle: 'Multiple bikes, vans, trucks & riders',
-    corridors: 'Centralized KYC, document expiry alerts & trip audits',
+    corridors: 'Centralized screening, document expiry alerts & trip audits',
     ctaLabel: 'Manage a fleet',
     targetPath: '/fleet',
     bayTone: 'fleet',
@@ -496,7 +496,7 @@ export const CITY_DETAILS: CityDetail[] = [
       'Designed for office documents, e-commerce boxes, and scheduled bulk runs moving smoothly between central business zones and residential estates.',
     zones: ['Wuse I & II', 'Maitama', 'Garki', 'Jabi', 'Gwarinpa', 'Asokoro', 'Utako', 'Central Area'],
     vehicles: ['BIKE', 'VAN', 'TRUCK'],
-    hubNote: 'Upfront rider offers with direct in-app gate instructions and PIN closure.',
+    hubNote: 'Upfront rider offers with direct in-app gate instructions and confirmed drop-offs.',
   },
   {
     code: 'PHC',
@@ -553,9 +553,9 @@ export const FLEET_CAPABILITIES = [
       'Register dispatch bikes, enclosed vans, and cargo trucks under one commercial operator account.',
   },
   {
-    title: 'Tier 2 KYC & guarantor records',
+    title: 'Rider screening & guarantors',
     detail:
-      'Every rider completes NIN verification, guarantor capture, and document screening before jobs unlock.',
+      'Every rider completes identity verification, guarantor checks, and document screening before jobs unlock.',
   },
   {
     title: 'Roadworthiness & insurance tracking',
@@ -576,9 +576,9 @@ export const FLEET_COMPARE_ROWS = [
     fleet: 'Multiple bikes, vans & trucks',
   },
   {
-    capability: 'Rider KYC verification',
-    individual: 'Tier 2 NIN & guarantors',
-    fleet: 'Tier 2 NIN across all riders',
+    capability: 'Rider verification',
+    individual: 'ID check & guarantors',
+    fleet: 'Centralized checks across all riders',
   },
   {
     capability: 'Document expiry tracking',
@@ -586,7 +586,7 @@ export const FLEET_COMPARE_ROWS = [
     fleet: 'Centralized fleet compliance view',
   },
   {
-    capability: 'Delivery PIN custody proof',
+    capability: 'Handover custody proof',
     individual: 'Included on every trip',
     fleet: 'Included on every trip',
   },
@@ -600,18 +600,18 @@ export const FLEET_COMPARE_ROWS = [
 export const RIDER_REQUIREMENTS = [
   {
     step: '01',
-    title: 'Government identity & Tier 2 NIN',
-    detail: 'Valid NIN verification matching the rider account name before approval.',
+    title: 'Valid government ID (including NIN)',
+    detail: 'Identity verification matching your rider account name before approval.',
   },
   {
     step: '02',
-    title: 'Two verifiable guarantor contacts',
-    detail: 'Recorded during KYC review to protect both senders and couriers.',
+    title: 'At least one verifiable guarantor',
+    detail: 'One guarantor name and phone number is required; a second guarantor is optional.',
   },
   {
     step: '03',
-    title: 'Vehicle registration & insurance',
-    detail: 'Clear photos of plate number, roadworthiness, and valid insurance documents.',
+    title: 'Vehicle papers (motorized vehicles)',
+    detail: 'Motorcycles, vans, and trucks require plate number, roadworthiness, and insurance. Bicycles are exempt from plate and insurance papers.',
   },
   {
     step: '04',
@@ -621,7 +621,7 @@ export const RIDER_REQUIREMENTS = [
   {
     step: '05',
     title: 'Matched bank payout account',
-    detail: 'Withdraw earnings directly to a verified Nigerian bank account matching your KYC profile.',
+    detail: 'Withdraw earnings directly to a verified Nigerian bank account matching your profile.',
   },
 ];
 
@@ -632,14 +632,14 @@ export const FAQ_ITEMS: FaqItem[] = [
       'You enter pickup and drop-off addresses, pick Bike, Van, or Truck, and review rider offers showing the exact Naira fare and distance before confirming dispatch.',
   },
   {
-    question: 'Why does every delivery use a 4-digit handover PIN?',
+    question: 'How is delivery handover confirmed?',
     answer:
-      'A rider cannot mark a shipment complete until the recipient supplies the trip PIN. That protects senders, recipients, and riders from disputed drop-offs.',
+      'A rider cannot mark a shipment complete until the recipient confirms receipt with the trip handover code (PIN), protecting senders, recipients, and riders from disputed drop-offs.',
   },
   {
     question: 'How are riders and vehicles verified?',
     answer:
-      'Every rider passes operations review covering NIN verification, guarantor details, vehicle documentation, and delivery box inspection before going online.',
+      'Every rider passes operations review covering government identity checks, guarantor details, vehicle documentation, and delivery box inspection before going online.',
   },
   {
     question: 'Can I manage multiple bikes, vans, or trucks?',
@@ -669,14 +669,14 @@ export const AUTH_ROLE_META: Record<
     shortLabel: 'Send',
     headline: 'Ship across town with upfront fares.',
     subcopy:
-      'Create your Senddly sender account to coordinate pickups, compare verified rider offers, and lock every delivery with a 4-digit PIN.',
+      'Create your Senddly sender account to coordinate pickups, compare verified rider offers, and close every delivery with confirmed recipient sign-off.',
     points: [
       'Upfront Naira quotes before dispatch',
       'Direct in-app chat for gate instructions',
-      'PIN-verified proof of every handover',
+      'Confirmed proof of every handover',
     ],
     nextSteps: [
-      'Confirm your 6-digit email verification code if prompted.',
+      'Confirm your email verification code if prompted.',
       'Sign into the Senddly mobile app (Android / iOS) with the same email and password.',
       'Pick a city corridor and book your first Bike, Van, or Truck shipment.',
     ],
@@ -686,15 +686,15 @@ export const AUTH_ROLE_META: Record<
     shortLabel: 'Deliver',
     headline: 'Deliver on your routes with clear records.',
     subcopy:
-      'Open a Senddly courier account to begin Tier 2 NIN verification, submit vehicle papers, and receive approved dispatch jobs.',
+      'Open a Senddly courier account to complete onboarding verification, submit vehicle papers, and receive approved dispatch jobs.',
     points: [
       'One-tap Google Maps, Waze, or Apple Maps handoff',
       'Per-trip chat tied cleanly to the order ID',
-      'Verified bank payouts matched to your KYC profile',
+      'Verified bank payouts matched to your profile',
     ],
     nextSteps: [
       'Verify your email with the 6-digit code sent to your inbox.',
-      'Open the Senddly mobile app and upload NIN, guarantor, and vehicle papers.',
+      'Open the Senddly mobile app to complete identity, guarantor, and vehicle checks.',
       'Once Senddly Operations approves your profile, go online to accept trips.',
     ],
   },
@@ -703,7 +703,7 @@ export const AUTH_ROLE_META: Record<
     shortLabel: 'Fleet',
     headline: 'Centralize every bike, van, truck & rider.',
     subcopy:
-      'Create your commercial operator account to prepare multi-vehicle onboarding, rider KYC tracking, and compliance records across active cities.',
+      'Create your commercial operator account to prepare multi-vehicle onboarding, rider screening, and compliance records across active cities.',
     points: [
       'Multiple bikes, vans, and trucks under one hub',
       'Expiry checks for insurance and roadworthiness',

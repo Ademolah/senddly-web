@@ -92,7 +92,7 @@ export function Hero() {
 
             <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-[#4B5563] sm:text-base lg:text-[17px]">
               Book bikes, vans, and trucks with upfront rider offers, direct gate chat, and
-              4-digit PIN handover across Nigeria&apos;s major commercial corridors.
+              verified doorstep delivery across Nigeria&apos;s major commercial corridors.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -120,7 +120,7 @@ export function Hero() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-3.5 w-3.5 text-[#059669]" strokeWidth={2.5} />
-                Verified PIN handover
+                Confirmed handover
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-3.5 w-3.5 text-[#059669]" strokeWidth={2.5} />
@@ -131,10 +131,10 @@ export function Hero() {
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <span className="inline-flex items-center gap-1.5 rounded-md border border-[#D1FAE5] bg-[#ECFDF5] px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#047857]">
                 <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
-                Tier 2 NIN Checked
+                ID-Verified Couriers
               </span>
               <span className="text-xs text-[#64748B]">
-                Every rider &amp; vehicle reviewed before going online
+                Every rider &amp; vehicle screened before going online
               </span>
             </div>
           </div>
@@ -321,7 +321,7 @@ export function Hero() {
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-2">
-              {['Assigned', 'Picked up', 'PIN verified'].map((label, idx) => {
+              {['Assigned', 'Picked up', 'Delivered'].map((label, idx) => {
                 const done = idx <= order.stageIndex;
                 return (
                   <div key={label}>
