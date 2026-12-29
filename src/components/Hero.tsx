@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowRight, Bike, Car, Check, ShieldCheck, Truck } from 'lucide-react';
-import { HERO_ORDERS, type ActionMode, type RoutePoint, type VehicleKind } from '../data/siteContent';
-
-interface HeroProps {
-  onOpenAction: (mode: ActionMode) => void;
-}
+import { HERO_ORDERS, type RoutePoint, type VehicleKind } from '../data/siteContent';
 
 function pointsToSvgPath(points: RoutePoint[]): string {
   return points
@@ -45,7 +42,7 @@ function VehicleIcon({ kind }: { kind: VehicleKind }) {
   return <Bike className="h-3.5 w-3.5" strokeWidth={2} />;
 }
 
-export function Hero({ onOpenAction }: HeroProps) {
+export function Hero() {
   const [orderIndex, setOrderIndex] = useState(0);
   const [stepProgress, setStepProgress] = useState(0.68);
 
@@ -99,20 +96,19 @@ export function Hero({ onOpenAction }: HeroProps) {
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <button
-                type="button"
-                onClick={() => onOpenAction('send')}
+              <Link
+                to="/auth?mode=signup&role=sender"
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-[#0B0F19] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1F2937]"
               >
                 Send a package
                 <ArrowRight className="h-4 w-4" strokeWidth={2} />
-              </button>
-              <a
-                href="#walkthrough"
+              </Link>
+              <Link
+                to="/how-it-works"
                 className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-[#D1D5DB] bg-white px-6 py-3 text-sm font-semibold text-[#0B0F19] transition-colors hover:border-[#0B0F19]"
               >
                 See how it works
-              </a>
+              </Link>
             </div>
           </div>
 
@@ -212,14 +208,7 @@ export function Hero({ onOpenAction }: HeroProps) {
                   style={{ transition: 'stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1)' }}
                 />
 
-                <rect
-                  x={start.x - 10}
-                  y={start.y - 10}
-                  width="20"
-                  height="20"
-                  rx="3"
-                  fill="#0B0F19"
-                />
+                <rect x={start.x - 10} y={start.y - 10} width="20" height="20" rx="3" fill="#0B0F19" />
                 <text
                   x={start.x}
                   y={start.y + 4}
@@ -232,14 +221,7 @@ export function Hero({ onOpenAction }: HeroProps) {
                   P
                 </text>
 
-                <rect
-                  x={end.x - 10}
-                  y={end.y - 10}
-                  width="20"
-                  height="20"
-                  rx="3"
-                  fill="#059669"
-                />
+                <rect x={end.x - 10} y={end.y - 10} width="20" height="20" rx="3" fill="#059669" />
                 <text
                   x={end.x}
                   y={end.y + 4}

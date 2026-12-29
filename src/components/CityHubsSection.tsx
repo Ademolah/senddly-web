@@ -1,18 +1,11 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowRight, Bike } from 'lucide-react';
-import { CITY_HUBS, type ActionMode } from '../data/siteContent';
-
-interface CityHubsSectionProps {
-  onOpenAction: (mode: ActionMode) => void;
-}
+import { CITY_HUBS } from '../data/siteContent';
 
 function HubBayArtwork({ isFleet }: { isFleet: boolean }) {
   return (
-    <svg
-      viewBox="0 0 220 120"
-      className="h-24 w-full sm:h-28"
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 220 120" className="h-24 w-full sm:h-28" aria-hidden="true">
       <line x1="12" y1="20" x2="12" y2="112" stroke="#334155" strokeWidth="4" />
       <line x1="208" y1="20" x2="208" y2="112" stroke="#334155" strokeWidth="4" />
       <line
@@ -62,16 +55,14 @@ function HubBayArtwork({ isFleet }: { isFleet: boolean }) {
   );
 }
 
-export function CityHubsSection({ onOpenAction }: CityHubsSectionProps) {
+export function CityHubsSection() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [activeHubIdx, setActiveHubIdx] = useState(0);
 
   const handleScroll = () => {
     const container = scrollContainerRef.current;
     if (!container) return;
-    const cards = Array.from(
-      container.querySelectorAll<HTMLElement>('[data-hub-card]')
-    );
+    const cards = Array.from(container.querySelectorAll<HTMLElement>('[data-hub-card]'));
     if (cards.length === 0) return;
 
     const padLeft = Number.parseFloat(window.getComputedStyle(container).paddingLeft) || 0;
@@ -206,9 +197,8 @@ export function CityHubsSection({ onOpenAction }: CityHubsSectionProps) {
                   </p>
 
                   <div className="mt-auto pt-5">
-                    <button
-                      type="button"
-                      onClick={() => onOpenAction(hub.mode)}
+                    <Link
+                      to={hub.targetPath}
                       className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
                         isFleet
                           ? 'bg-[#059669] text-white hover:bg-[#047857]'
@@ -217,7 +207,7 @@ export function CityHubsSection({ onOpenAction }: CityHubsSectionProps) {
                     >
                       {hub.ctaLabel}
                       <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
-                    </button>
+                    </Link>
                   </div>
                 </div>
               </article>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -12,12 +13,7 @@ import {
   DIY_FRICTION_POINTS,
   PAIN_TAGS,
   PROCESS_STEPS,
-  type ActionMode,
 } from '../data/siteContent';
-
-interface ComparisonFlowProps {
-  onOpenAction: (mode: ActionMode) => void;
-}
 
 function StepIcon({ stepKey }: { stepKey: (typeof PROCESS_STEPS)[number]['key'] }) {
   if (stepKey === 'REQUEST') return <ClipboardList className="h-4 w-4" strokeWidth={2} />;
@@ -27,7 +23,7 @@ function StepIcon({ stepKey }: { stepKey: (typeof PROCESS_STEPS)[number]['key'] 
   return <ShieldCheck className="h-4 w-4" strokeWidth={2} />;
 }
 
-export function ComparisonFlow({ onOpenAction }: ComparisonFlowProps) {
+export function ComparisonFlow() {
   const [mode, setMode] = useState<'diy' | 'senddly'>('senddly');
   const [activeStep, setActiveStep] = useState(3);
   const [paused, setPaused] = useState(false);
@@ -157,9 +153,7 @@ export function ComparisonFlow({ onOpenAction }: ComparisonFlowProps) {
                     <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#047857]">
                       Stage {currentStep.number} - {currentStep.shortLabel}
                     </span>
-                    <span className="font-mono text-[10px] text-[#64748B]">
-                      RYD-807048
-                    </span>
+                    <span className="font-mono text-[10px] text-[#64748B]">RYD-807048</span>
                   </div>
                   <h3 className="mt-4 text-lg font-bold tracking-[-0.02em] text-[#0B0F19] sm:text-xl">
                     {currentStep.title}
@@ -178,11 +172,9 @@ export function ComparisonFlow({ onOpenAction }: ComparisonFlowProps) {
                 <div className="flex items-start gap-3 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
                   <div>
-                    <p className="text-sm font-bold text-[#991B1B]">
-                      Fragmented coordination
-                    </p>
+                    <p className="text-sm font-bold text-[#991B1B]">Fragmented coordination</p>
                     <p className="mt-1 text-xs leading-relaxed text-[#7F1D1D]">
-                      Every pickup relies on phone calls, unverified bank transfers, and zero
+                      Every pickup relies on phone calls, unverified transfers, and zero
                       documented handover proof.
                     </p>
                   </div>
@@ -284,21 +276,19 @@ export function ComparisonFlow({ onOpenAction }: ComparisonFlowProps) {
             </div>
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => onOpenAction('send')}
+              <Link
+                to="/auth?mode=signup&role=sender"
                 className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg bg-[#0B0F19] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1F2937]"
               >
-                Book with Senddly
+                Start shipping
                 <ArrowRight className="h-4 w-4" strokeWidth={2} />
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenAction('deliver')}
+              </Link>
+              <Link
+                to="/riders"
                 className="inline-flex min-h-[46px] items-center justify-center rounded-lg border border-[#D1D5DB] bg-white px-5 py-2.5 text-sm font-semibold text-[#0B0F19] transition-colors hover:border-[#0B0F19]"
               >
-                Apply as a rider
-              </button>
+                Deliver &amp; earn
+              </Link>
             </div>
           </div>
         </div>

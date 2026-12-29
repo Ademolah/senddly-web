@@ -1,5 +1,6 @@
 export type ActionMode = 'send' | 'deliver' | 'fleet';
 export type VehicleKind = 'BIKE' | 'VAN' | 'TRUCK';
+export type CityCode = 'LOS' | 'ABV' | 'PHC';
 
 export interface RoutePoint {
   x: number;
@@ -13,7 +14,7 @@ export interface HeroDispatchOrder {
   destination: string;
   pickupLabel: string;
   dropoffLabel: string;
-  cityCode: string;
+  cityCode: CityCode;
   vehicle: VehicleKind;
   fareNaira: number;
   distanceKm: string;
@@ -79,13 +80,37 @@ export interface ChatMessage {
 }
 
 export interface CityHub {
-  code: string;
+  code: CityCode | 'FLT';
   name: string;
   subtitle: string;
   corridors: string;
   ctaLabel: string;
-  mode: ActionMode;
+  targetPath: string;
   bayTone: 'live' | 'fleet';
+}
+
+export interface CityDetail {
+  code: CityCode;
+  name: string;
+  headline: string;
+  summary: string;
+  zones: string[];
+  vehicles: VehicleKind[];
+  hubNote: string;
+}
+
+export interface VehicleClassInfo {
+  id: VehicleKind;
+  name: string;
+  subtitle: string;
+  capacityLabel: string;
+  bestFor: string;
+  dispatchNote: string;
+}
+
+export interface FaqItem {
+  question: string;
+  answer: string;
 }
 
 export const HERO_ORDERS: HeroDispatchOrder[] = [
@@ -410,8 +435,8 @@ export const CITY_HUBS: CityHub[] = [
     name: 'Lagos',
     subtitle: 'Same-day dispatch across Island & Mainland',
     corridors: 'VI, Ikoyi, Lekki, Ikeja, Yaba, Surulere, Ajah',
-    ctaLabel: 'Dispatch in Lagos',
-    mode: 'send',
+    ctaLabel: 'Explore Lagos hub',
+    targetPath: '/cities#LOS',
     bayTone: 'live',
   },
   {
@@ -419,8 +444,8 @@ export const CITY_HUBS: CityHub[] = [
     name: 'Abuja',
     subtitle: 'Fast courier routes across central districts',
     corridors: 'Wuse, Maitama, Garki, Jabi, Gwarinpa, Asokoro',
-    ctaLabel: 'Dispatch in Abuja',
-    mode: 'send',
+    ctaLabel: 'Explore Abuja hub',
+    targetPath: '/cities#ABV',
     bayTone: 'live',
   },
   {
@@ -428,8 +453,8 @@ export const CITY_HUBS: CityHub[] = [
     name: 'Port Harcourt',
     subtitle: 'Reliable urban and commercial delivery runs',
     corridors: 'GRA Phases 1-3, Trans Amadi, Rumuokwuta, Peter Odili',
-    ctaLabel: 'Dispatch in PH',
-    mode: 'send',
+    ctaLabel: 'Explore PH hub',
+    targetPath: '/cities#PHC',
     bayTone: 'live',
   },
   {
@@ -437,8 +462,257 @@ export const CITY_HUBS: CityHub[] = [
     name: 'Fleet Partners',
     subtitle: 'Multiple bikes, vans, trucks & riders',
     corridors: 'Centralized KYC, document expiry alerts & trip audits',
-    ctaLabel: 'Register a fleet',
-    mode: 'fleet',
+    ctaLabel: 'Manage a fleet',
+    targetPath: '/fleet',
     bayTone: 'fleet',
   },
 ];
+
+export const CITY_DETAILS: CityDetail[] = [
+  {
+    code: 'LOS',
+    name: 'Lagos',
+    headline: 'Island, Mainland & Lekki corridor dispatch',
+    summary:
+      'Built for dense estate layouts, commercial towers, and cross-bridge deliveries with street-level Nigerian address search and structured gate coordination.',
+    zones: [
+      'Victoria Island',
+      'Ikoyi',
+      'Lekki Phase 1',
+      'Ajah',
+      'Ikeja',
+      'Yaba',
+      'Surulere',
+      'Maryland',
+    ],
+    vehicles: ['BIKE', 'VAN', 'TRUCK'],
+    hubNote: 'Full Bike, Van, and Truck routing active across commercial corridors.',
+  },
+  {
+    code: 'ABV',
+    name: 'Abuja',
+    headline: 'Fast cross-district courier coverage',
+    summary:
+      'Designed for office documents, e-commerce boxes, and scheduled bulk runs moving smoothly between central business zones and residential estates.',
+    zones: ['Wuse I & II', 'Maitama', 'Garki', 'Jabi', 'Gwarinpa', 'Asokoro', 'Utako', 'Central Area'],
+    vehicles: ['BIKE', 'VAN', 'TRUCK'],
+    hubNote: 'Upfront rider offers with direct in-app gate instructions and PIN closure.',
+  },
+  {
+    code: 'PHC',
+    name: 'Port Harcourt',
+    headline: 'Urban parcels and industrial supply routes',
+    summary:
+      'Connecting retail stores, offices, and industrial corridors with vetted riders, inspected delivery boxes, and documented custody from pickup to drop-off.',
+    zones: [
+      'GRA Phase 1',
+      'GRA Phase 2',
+      'GRA Phase 3',
+      'Trans Amadi',
+      'Rumuokwuta',
+      'Peter Odili Road',
+      'Old GRA',
+      'D-Line',
+    ],
+    vehicles: ['BIKE', 'VAN', 'TRUCK'],
+    hubNote: 'Suitable for single retail drops through scheduled multi-ton restocks.',
+  },
+];
+
+export const VEHICLE_CLASSES: VehicleClassInfo[] = [
+  {
+    id: 'BIKE',
+    name: 'Bike',
+    subtitle: 'Documents & small parcels',
+    capacityLabel: 'Up to 15 kg',
+    bestFor: 'Envelopes, retail bags, food orders, keys, and pharmacy packages.',
+    dispatchNote: 'Fastest point-to-point urban dispatch',
+  },
+  {
+    id: 'VAN',
+    name: 'Van',
+    subtitle: 'Boxes & fragile items',
+    capacityLabel: 'Up to 600 kg',
+    bestFor: 'Multiple cartons, electronics, event items, and fragile stock.',
+    dispatchNote: 'Enclosed cargo space across city zones',
+  },
+  {
+    id: 'TRUCK',
+    name: 'Truck',
+    subtitle: 'Bulk & heavy loads',
+    capacityLabel: 'Multi-ton loads',
+    bestFor: 'Warehouse restocks, furniture, appliances, and palletized freight.',
+    dispatchNote: 'Scheduled commercial & heavy hauls',
+  },
+];
+
+export const FLEET_CAPABILITIES = [
+  {
+    title: 'Multi-vehicle onboarding',
+    detail:
+      'Register dispatch bikes, enclosed vans, and cargo trucks under one commercial operator account.',
+  },
+  {
+    title: 'Tier 2 KYC & guarantor records',
+    detail:
+      'Every rider completes NIN verification, guarantor capture, and document screening before jobs unlock.',
+  },
+  {
+    title: 'Roadworthiness & insurance tracking',
+    detail:
+      'Keep plate numbers, insurance dates, roadworthiness certificates, and box inspections organized.',
+  },
+  {
+    title: 'Full approval audit history',
+    detail:
+      'Operations decisions log reviewer identity, status changes, and timestamps for clean compliance.',
+  },
+];
+
+export const FLEET_COMPARE_ROWS = [
+  {
+    capability: 'Vehicle classes supported',
+    individual: '1 vehicle per rider',
+    fleet: 'Multiple bikes, vans & trucks',
+  },
+  {
+    capability: 'Rider KYC verification',
+    individual: 'Tier 2 NIN & guarantors',
+    fleet: 'Tier 2 NIN across all riders',
+  },
+  {
+    capability: 'Document expiry tracking',
+    individual: 'Single profile checks',
+    fleet: 'Centralized fleet compliance view',
+  },
+  {
+    capability: 'Delivery PIN custody proof',
+    individual: 'Included on every trip',
+    fleet: 'Included on every trip',
+  },
+  {
+    capability: 'Approval & suspension audit logs',
+    individual: 'Account-level record',
+    fleet: 'Operations-grade review trail',
+  },
+];
+
+export const RIDER_REQUIREMENTS = [
+  {
+    step: '01',
+    title: 'Government identity & Tier 2 NIN',
+    detail: 'Valid NIN verification matching the rider account name before approval.',
+  },
+  {
+    step: '02',
+    title: 'Two verifiable guarantor contacts',
+    detail: 'Recorded during KYC review to protect both senders and couriers.',
+  },
+  {
+    step: '03',
+    title: 'Vehicle registration & insurance',
+    detail: 'Clear photos of plate number, roadworthiness, and valid insurance documents.',
+  },
+  {
+    step: '04',
+    title: 'Delivery box inspection',
+    detail: 'Dispatch bike boxes are checked and logged by Senddly Operations.',
+  },
+  {
+    step: '05',
+    title: 'Matched bank payout account',
+    detail: 'Withdraw earnings directly to a verified Nigerian bank account matching your KYC profile.',
+  },
+];
+
+export const FAQ_ITEMS: FaqItem[] = [
+  {
+    question: 'How does upfront pricing work on Senddly?',
+    answer:
+      'You enter pickup and drop-off addresses, pick Bike, Van, or Truck, and review rider offers showing the exact Naira fare and distance before confirming dispatch.',
+  },
+  {
+    question: 'Why does every delivery use a 4-digit handover PIN?',
+    answer:
+      'A rider cannot mark a shipment complete until the recipient supplies the trip PIN. That protects senders, recipients, and riders from disputed drop-offs.',
+  },
+  {
+    question: 'How are riders and vehicles verified?',
+    answer:
+      'Every rider passes operations review covering NIN verification, guarantor details, vehicle documentation, and delivery box inspection before going online.',
+  },
+  {
+    question: 'Can I manage multiple bikes, vans, or trucks?',
+    answer:
+      'Yes. Choose the Fleet option when creating your Senddly account to prepare multiple vehicles and riders for centralized review.',
+  },
+  {
+    question: 'Which navigation apps can riders use?',
+    answer:
+      'During active trips, riders can hand off directions straight to Google Maps, Waze, or Apple Maps (on iOS) according to their saved preference.',
+  },
+];
+
+export const AUTH_ROLE_META: Record<
+  ActionMode,
+  {
+    label: string;
+    shortLabel: string;
+    headline: string;
+    subcopy: string;
+    points: string[];
+    nextSteps: string[];
+  }
+> = {
+  send: {
+    label: 'Sender',
+    shortLabel: 'Send',
+    headline: 'Ship across town with upfront fares.',
+    subcopy:
+      'Create your Senddly sender account to coordinate pickups, compare verified rider offers, and lock every delivery with a 4-digit PIN.',
+    points: [
+      'Upfront Naira quotes before dispatch',
+      'Direct in-app chat for gate instructions',
+      'PIN-verified proof of every handover',
+    ],
+    nextSteps: [
+      'Confirm your 6-digit email verification code if prompted.',
+      'Sign into the Senddly mobile app (Android / iOS) with the same email and password.',
+      'Pick a city corridor and book your first Bike, Van, or Truck shipment.',
+    ],
+  },
+  deliver: {
+    label: 'Rider',
+    shortLabel: 'Deliver',
+    headline: 'Deliver on your routes with clear records.',
+    subcopy:
+      'Open a Senddly courier account to begin Tier 2 NIN verification, submit vehicle papers, and receive approved dispatch jobs.',
+    points: [
+      'One-tap Google Maps, Waze, or Apple Maps handoff',
+      'Per-trip chat tied cleanly to the order ID',
+      'Verified bank payouts matched to your KYC profile',
+    ],
+    nextSteps: [
+      'Verify your email with the 6-digit code sent to your inbox.',
+      'Open the Senddly mobile app and upload NIN, guarantor, and vehicle papers.',
+      'Once Senddly Operations approves your profile, go online to accept trips.',
+    ],
+  },
+  fleet: {
+    label: 'Fleet operator',
+    shortLabel: 'Fleet',
+    headline: 'Centralize every bike, van, truck & rider.',
+    subcopy:
+      'Create your commercial operator account to prepare multi-vehicle onboarding, rider KYC tracking, and compliance records across active cities.',
+    points: [
+      'Multiple bikes, vans, and trucks under one hub',
+      'Expiry checks for insurance and roadworthiness',
+      'Audited rider approvals and status history',
+    ],
+    nextSteps: [
+      'Verify your business email via the 6-digit code sent to your inbox.',
+      'Prepare your vehicle plate list, insurance copies, and active rider contacts.',
+      'Senddly Operations will align your vehicles and riders before dispatch goes live.',
+    ],
+  },
+};

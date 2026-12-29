@@ -1,12 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowRight, Package, ShieldCheck } from 'lucide-react';
-import type { ActionMode } from '../data/siteContent';
 
-interface CourierBannerProps {
-  onOpenAction: (mode: ActionMode) => void;
-}
-
-export function CourierBanner({ onOpenAction }: CourierBannerProps) {
+export function CourierBanner() {
   const [imageMissing, setImageMissing] = useState(false);
 
   return (
@@ -15,36 +11,34 @@ export function CourierBanner({ onOpenAction }: CourierBannerProps) {
         <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-7 lg:p-12">
           <div>
             <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[#64748B]">
-              Launch access
+              Get started
             </p>
             <h2 className="mt-4 text-[30px] font-bold leading-[1.08] tracking-[-0.03em] text-[#0B0F19] sm:text-4xl lg:text-[46px]">
               Ready to ship or earn?{' '}
               <span className="font-serif text-[1.12em] font-normal italic">
-                Join Senddly today.
+                Create your Senddly account.
               </span>
             </h2>
             <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#4B5563] sm:text-base">
-              Get direct access to our Android preview build, iOS launch notification, or
-              rider and fleet onboarding queue across Lagos, Abuja, and Port Harcourt.
+              Register as a sender, independent rider, or commercial fleet operator across
+              Lagos, Abuja, and Port Harcourt in minutes.
             </p>
           </div>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <button
-              type="button"
-              onClick={() => onOpenAction('send')}
+            <Link
+              to="/auth?mode=signup&role=sender"
               className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-[#0B0F19] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1F2937]"
             >
-              Get early access
+              Create account
               <ArrowRight className="h-4 w-4" strokeWidth={2} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenAction('deliver')}
+            </Link>
+            <Link
+              to="/riders"
               className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-[#D1D5DB] bg-white px-6 py-3 text-sm font-semibold text-[#0B0F19] transition-colors hover:border-[#0B0F19]"
             >
-              Apply as a rider
-            </button>
+              Deliver &amp; earn
+            </Link>
           </div>
         </div>
 

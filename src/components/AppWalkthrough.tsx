@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Bike,
@@ -18,15 +19,10 @@ import {
   RIDER_OFFERS,
   SAMPLE_SHIPMENTS,
   WALKTHROUGH_STEPS,
-  type ActionMode,
   type ChatMessage,
 } from '../data/siteContent';
 
-interface AppWalkthroughProps {
-  onOpenAction: (mode: ActionMode) => void;
-}
-
-export function AppWalkthrough({ onOpenAction }: AppWalkthroughProps) {
+export function AppWalkthrough() {
   const [stepIdx, setStepIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_CHAT_MESSAGES);
@@ -70,7 +66,7 @@ export function AppWalkthrough({ onOpenAction }: AppWalkthroughProps) {
       <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
         <div className="lg:col-span-6">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[#64748B]">
-            How it works
+            App tour
           </p>
           <h2 className="mt-3 text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-[#0B0F19] sm:text-4xl lg:text-[46px]">
             You book the trip.{' '}
@@ -83,7 +79,11 @@ export function AppWalkthrough({ onOpenAction }: AppWalkthroughProps) {
             and upfront bids to gate chat and PIN-verified drop-off.
           </p>
 
-          <div className="mt-6 grid grid-cols-4 gap-1.5 lg:hidden" role="tablist" aria-label="App tour steps">
+          <div
+            className="mt-6 grid grid-cols-4 gap-1.5 lg:hidden"
+            role="tablist"
+            aria-label="App tour steps"
+          >
             {WALKTHROUGH_STEPS.map((step, idx) => {
               const active = idx === stepIdx;
               return (
@@ -164,21 +164,19 @@ export function AppWalkthrough({ onOpenAction }: AppWalkthroughProps) {
           </div>
 
           <div className="mt-7 hidden flex-wrap gap-3 lg:flex">
-            <button
-              type="button"
-              onClick={() => onOpenAction('send')}
+            <Link
+              to="/auth?mode=signup&role=sender"
               className="inline-flex items-center gap-2 rounded-lg bg-[#0B0F19] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1F2937]"
             >
-              Get early access
+              Create free account
               <ArrowRight className="h-4 w-4" strokeWidth={2} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenAction('fleet')}
+            </Link>
+            <Link
+              to="/fleet"
               className="inline-flex items-center rounded-lg border border-[#D1D5DB] bg-white px-5 py-3 text-sm font-semibold text-[#0B0F19] transition-colors hover:border-[#0B0F19]"
             >
-              Talk to operations
-            </button>
+              Explore fleet tools
+            </Link>
           </div>
         </div>
 
@@ -232,8 +230,7 @@ export function AppWalkthrough({ onOpenAction }: AppWalkthroughProps) {
                     Where are we sending today?
                   </h3>
                   <p className="mt-1.5 text-[11px] leading-relaxed text-[#64748B]">
-                    Upfront rider offers. Verified PIN handover. Live tracking to the
-                    doorstep.
+                    Upfront rider offers. Verified PIN handover. Live tracking to the doorstep.
                   </p>
 
                   <button
@@ -326,9 +323,7 @@ export function AppWalkthrough({ onOpenAction }: AppWalkthroughProps) {
                                 {bid.initials}
                               </span>
                               <div>
-                                <p className="text-xs font-bold text-[#0B0F19]">
-                                  {bid.name}
-                                </p>
+                                <p className="text-xs font-bold text-[#0B0F19]">{bid.name}</p>
                                 <p className="text-[10px] text-[#64748B]">{bid.vehicle}</p>
                               </div>
                             </div>
@@ -478,13 +473,12 @@ export function AppWalkthrough({ onOpenAction }: AppWalkthroughProps) {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onOpenAction('send')}
-                    className="mt-4 w-full rounded-lg bg-[#0B0F19] px-4 py-3 text-xs font-semibold text-white"
+                  <Link
+                    to="/auth?mode=signup&role=sender"
+                    className="mt-4 flex w-full items-center justify-center rounded-lg bg-[#0B0F19] px-4 py-3 text-xs font-semibold text-white"
                   >
-                    Get early access
-                  </button>
+                    Create account
+                  </Link>
                 </div>
               )}
             </div>

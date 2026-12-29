@@ -1,19 +1,16 @@
 import { useEffect, useState } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
-import type { ActionMode } from '../data/siteContent';
-
-interface NavbarProps {
-  onOpenAction: (mode: ActionMode) => void;
-}
+import { BrandMark } from './BrandMark';
 
 const NAV_LINKS = [
-  { label: 'How it works', href: '#comparison' },
-  { label: 'App tour', href: '#walkthrough' },
-  { label: 'Cities', href: '#cities' },
-  { label: 'Fleet', href: '#cities' },
+  { label: 'How it works', to: '/how-it-works' },
+  { label: 'App tour', to: '/app' },
+  { label: 'Cities', to: '/cities' },
+  { label: 'Fleet', to: '/fleet' },
 ];
 
-export function Navbar({ onOpenAction }: NavbarProps) {
+export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -31,52 +28,56 @@ export function Navbar({ onOpenAction }: NavbarProps) {
       }`}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-10">
-        <a href="#top" className="flex items-center gap-2.5 text-[#0B0F19]">
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[#0B0F19] text-sm font-extrabold tracking-tight text-white">
-            S
-          </span>
-          <span className="text-[19px] font-extrabold tracking-[-0.03em]">
-            Senddly<span className="text-[#059669]">.</span>
-          </span>
-        </a>
+        <Link to="/" onClick={() => setMenuOpen(false)}>
+          <BrandMark />
+        </Link>
 
-        <nav className="hidden items-center gap-8 md:flex" aria-label="Primary navigation">
+        <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
           {NAV_LINKS.map((link) => (
-            <a
-              key={link.label}
-              href={link.href}
-              className="text-sm font-medium text-[#4B5563] transition-colors hover:text-[#0B0F19]"
+            <NavLink
+              key={link.to}
+              to={link.to}
+              className={({ isActive }) =>
+                `border-b-2 py-1 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'border-[#0B0F19] font-semibold text-[#0B0F19]'
+                    : 'border-transparent text-[#4B5563] hover:text-[#0B0F19]'
+                }`
+              }
             >
               {link.label}
-            </a>
+            </NavLink>
           ))}
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
-          <button
-            type="button"
-            onClick={() => onOpenAction('deliver')}
-            className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-2 text-sm font-semibold text-[#0B0F19] transition-colors hover:border-[#0B0F19]"
+          <NavLink
+            to="/riders"
+            className={({ isActive }) =>
+              `rounded-lg border px-4 py-2 text-sm font-semibold transition-colors ${
+                isActive
+                  ? 'border-[#0B0F19] bg-[#F8F9FA] text-[#0B0F19]'
+                  : 'border-[#E5E7EB] bg-white text-[#0B0F19] hover:border-[#0B0F19]'
+              }`
+            }
           >
             Deliver &amp; earn
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenAction('send')}
+          </NavLink>
+          <Link
+            to="/auth?mode=signup"
             className="rounded-lg bg-[#0B0F19] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1F2937]"
           >
             Get started
-          </button>
+          </Link>
         </div>
 
         <div className="flex items-center gap-2 md:hidden">
-          <button
-            type="button"
-            onClick={() => onOpenAction('send')}
+          <Link
+            to="/auth?mode=signup"
             className="rounded-lg bg-[#0B0F19] px-3.5 py-2 text-xs font-semibold text-white"
           >
-            Get app
-          </button>
+            Get started
+          </Link>
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
@@ -93,37 +94,46 @@ export function Navbar({ onOpenAction }: NavbarProps) {
         <div className="border-t border-[#E5E7EB] bg-white px-4 py-4 md:hidden">
           <nav className="flex flex-col divide-y divide-[#ECEEF2]" aria-label="Mobile navigation">
             {NAV_LINKS.map((link) => (
-              <a
-                key={link.label}
-                href={link.href}
+              <NavLink
+                key={link.to}
+                to={link.to}
                 onClick={() => setMenuOpen(false)}
-                className="flex min-h-[46px] items-center text-sm font-semibold text-[#0B0F19]"
+                className={({ isActive }) =>
+                  `flex min-h-[46px] items-center text-sm font-semibold ${
+                    isActive ? 'text-[#059669]' : 'text-[#0B0F19]'
+                  }`
+                }
               >
                 {link.label}
-              </a>
+              </NavLink>
             ))}
-          </nav>
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                onOpenAction('deliver');
-              }}
-              className="min-h-[44px] rounded-lg border border-[#E5E7EB] px-3 text-sm font-semibold text-[#0B0F19]"
+            <NavLink
+              to="/riders"
+              onClick={() => setMenuOpen(false)}
+              className={({ isActive }) =>
+                `flex min-h-[46px] items-center text-sm font-semibold ${
+                  isActive ? 'text-[#059669]' : 'text-[#0B0F19]'
+                }`
+              }
             >
               Deliver &amp; earn
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                onOpenAction('fleet');
-              }}
-              className="min-h-[44px] rounded-lg bg-[#0B0F19] px-3 text-sm font-semibold text-white"
+            </NavLink>
+          </nav>
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
+            <Link
+              to="/auth?mode=login"
+              onClick={() => setMenuOpen(false)}
+              className="flex min-h-[44px] items-center justify-center rounded-lg border border-[#E5E7EB] px-3 text-sm font-semibold text-[#0B0F19]"
             >
-              Fleet partners
-            </button>
+              Sign in
+            </Link>
+            <Link
+              to="/auth?mode=signup"
+              onClick={() => setMenuOpen(false)}
+              className="flex min-h-[44px] items-center justify-center rounded-lg bg-[#0B0F19] px-3 text-sm font-semibold text-white"
+            >
+              Create account
+            </Link>
           </div>
         </div>
       )}
