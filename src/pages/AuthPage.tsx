@@ -26,6 +26,7 @@ import {
   ApiClientError,
   bootstrapBackendProfile,
   fetchMe,
+  friendlySyncError,
   isApiConfigured,
   type BackendRole,
   type BackendUserProfile,
@@ -232,10 +233,28 @@ export function AuthPage() {
           setSyncStatus('synced');
           return;
         } catch (err) {
+          if (
+            err instanceof ApiClientError &&
+            err.status === 403 &&
+            (err.code === 'ACCOUNT_DELETED' || err.code === 'ACCOUNT_SUSPENDED')
+          ) {
+            if (supabase) {
+              await supabase.auth.signOut();
+            }
+            syncedUserIdRef.current = null;
+            setSession(null);
+            setBackendProfile(null);
+            setBackendWallet(null);
+            setSyncStatus('idle');
+            setSyncError('');
+            setErrorMessage(err.message);
+            return;
+          }
+
           const missingProfile =
             err instanceof ApiClientError &&
-            (err.status === 404 ||
-              /profile|not found|no row|bootstrap/i.test(`${err.code} ${err.message}`));
+            err.status === 403 &&
+            err.code === 'PROFILE_NOT_FOUND';
 
           if (!missingProfile) {
             throw err;
@@ -258,11 +277,7 @@ export function AuthPage() {
         }
       } catch (err) {
         setSyncStatus('error');
-        setSyncError(
-          err instanceof Error
-            ? err.message
-            : 'Could not sync your Senddly profile right now.'
-        );
+        setSyncError(friendlySyncError(err));
       } finally {
         syncInFlightRef.current = null;
       }
@@ -752,6 +767,16 @@ export function AuthPage() {
                   </dt>
                   <dd className="mt-1 font-bold text-[#0B0F19]">{cityName(sessionCity)}</dd>
                 </div>
+                {backendProfile?.rider_kyc_status && (
+                  <div className="col-span-2 border-t border-[#E5E7EB] pt-3">
+                    <dt className="font-mono text-[10px] uppercase text-[#64748B]">
+                      Courier verification
+                    </dt>
+                    <dd className="mt-1 font-bold text-[#0B0F19]">
+                      {backendProfile.rider_kyc_status.replace(/_/g, ' ')}
+                    </dd>
+                  </div>
+                )}
                 {backendWallet && (
                   <div className="col-span-2 border-t border-[#E5E7EB] pt-3">
                     <dt className="font-mono text-[10px] uppercase text-[#64748B]">
@@ -969,10 +994,11 @@ export function AuthPage() {
                     })}
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="signup-first-name"
+                  <div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="signup-first-name"
                         className="block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4B5563]"
                       >
                         First name
@@ -1008,6 +1034,10 @@ export function AuthPage() {
                         className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-sm text-[#0B0F19] focus:border-[#0B0F19] focus:outline-none"
                       />
                     </div>
+                    </div>
+                    <p className="mt-1.5 text-[10px] text-[#64748B]">
+                      Use your legal name matching your government ID.
+                    </p>
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

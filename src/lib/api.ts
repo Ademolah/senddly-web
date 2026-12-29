@@ -12,6 +12,22 @@ export interface BackendUserProfile {
   full_name?: string | null;
   fullName?: string | null;
   role?: BackendRole | string;
+  kyc_tier?: 1 | 2;
+  is_active?: boolean;
+  bvn_verified?: boolean;
+  cac_number?: string | null;
+  profile_photo_url?: string | null;
+  created_at?: string;
+  deleted_at?: string | null;
+  rider_profile_id?: string;
+  rider_kyc_status?: string;
+  vehicle_id?: string;
+  vehicle_class?: 'BIKE' | 'MINI_VAN' | 'TRUCK';
+  bike_type?: 'MOTORCYCLE' | 'BICYCLE' | null;
+  vehicle_fuel_type?: 'PMS' | 'CNG' | 'EV' | 'PEDAL';
+  plate_number?: string | null;
+  fleet_tag?: string | null;
+  vehicle_make_model?: string;
 }
 
 export interface BackendWalletSummary {
@@ -67,6 +83,31 @@ export class ApiClientError extends Error {
     this.code = code;
     this.details = details;
   }
+}
+
+export function friendlySyncError(err: unknown): string {
+  if (err instanceof ApiClientError) {
+    const pgCode =
+      err.details && typeof err.details === 'object' && 'code' in err.details
+        ? String((err.details as { code?: unknown }).code ?? '')
+        : '';
+
+    if (err.code === 'PROFILE_INIT_FAILED' && pgCode === '23505') {
+      return 'This phone number or email is already linked to another Senddly account.';
+    }
+
+    if (err.code === 'INVALID_NAME') {
+      return 'Enter your legal first and last name matching your government ID (at least 2 characters each).';
+    }
+
+    return err.message;
+  }
+
+  if (err instanceof Error && err.message.trim()) {
+    return err.message;
+  }
+
+  return 'Could not sync your Senddly profile right now.';
 }
 
 function formatErrorMessage(payload: ApiEnvelope<unknown> | null, fallback: string): string {
