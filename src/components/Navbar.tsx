@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
-import { BrandMark } from './BrandMark';
+import senddlyNavbarLogo from '/images/Senddly-Navbar-07.png';
+
 
 const NAV_LINKS = [
   { label: 'How it works', to: '/how-it-works' },
@@ -29,8 +30,13 @@ export function Navbar() {
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-10">
         <Link to="/" onClick={() => setMenuOpen(false)}>
-          <BrandMark />
+          <img
+            src={senddlyNavbarLogo}
+            alt="Senddly"
+            className="h-8 w-auto object-contain"
+          />
         </Link>
+
 
         <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
           {NAV_LINKS.map((link) => (

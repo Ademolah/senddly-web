@@ -35,8 +35,33 @@ import {
 } from '../lib/api';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
-type AuthView = 'login' | 'signup' | 'verify' | 'forgot';
+type AuthView = 'login' | 'signup' | 'verify' | 'forgot' | 'forgot-otp' | 'reset-password';
 type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
+
+const RECOVERY_OTP_LENGTH = 6;
+const RECOVERY_RESEND_COOLDOWN_SECONDS = 60;
+const RECOVERY_MIN_PASSWORD_LENGTH = 8;
+const RECOVERY_STORAGE_KEY = 'senddly_password_recovery_pending';
+
+function readRecoveryPendingFlag(): boolean {
+  try {
+    return window.sessionStorage.getItem(RECOVERY_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeRecoveryPendingFlag(pending: boolean): void {
+  try {
+    if (pending) {
+      window.sessionStorage.setItem(RECOVERY_STORAGE_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(RECOVERY_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage access errors in restricted browsers.
+  }
+}
 
 function parseRole(raw: string | null): ActionMode {
   const normalized = (raw ?? '').toLowerCase();
@@ -152,6 +177,13 @@ export function AuthPage() {
 
   const [otpToken, setOtpToken] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [recoveryOtp, setRecoveryOtp] = useState('');
+  const [recoveryVerified, setRecoveryVerified] = useState(false);
+  const [recoveryCooldown, setRecoveryCooldown] = useState(0);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -165,11 +197,16 @@ export function AuthPage() {
   const [syncError, setSyncError] = useState('');
 
   const explicitAuthRef = useRef(false);
+  const recoveryModeRef = useRef(false);
   const syncInFlightRef = useRef<string | null>(null);
   const syncedUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    setView(parseView(searchParams.get('mode')));
+    if (recoveryModeRef.current || readRecoveryPendingFlag()) {
+      setView('reset-password');
+    } else {
+      setView(parseView(searchParams.get('mode')));
+    }
     if (searchParams.get('role')) setRole(parseRole(searchParams.get('role')));
     if (searchParams.get('city')) setCity(parseCity(searchParams.get('city')));
   }, [searchParams]);
@@ -293,11 +330,24 @@ export function AuthPage() {
       .getSession()
       .then(({ data }) => {
         if (!mounted) return;
+        if (data.session && readRecoveryPendingFlag()) {
+          recoveryModeRef.current = true;
+          setRecoveryVerified(true);
+          setEmail((prev) => prev || data.session?.user.email || '');
+          setSession(null);
+          setView('reset-password');
+          setCheckingSession(false);
+          return;
+        }
+        if (!data.session && readRecoveryPendingFlag()) {
+          writeRecoveryPendingFlag(false);
+        }
         setSession(data.session);
         setCheckingSession(false);
         if (
           data.session &&
           !explicitAuthRef.current &&
+          !recoveryModeRef.current &&
           syncedUserIdRef.current !== data.session.user.id
         ) {
           void syncBackendSession(data.session, undefined, false);
@@ -310,8 +360,10 @@ export function AuthPage() {
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (event, nextSession) => {
-        setSession(nextSession);
         if (event === 'SIGNED_OUT' || !nextSession) {
+          recoveryModeRef.current = false;
+          writeRecoveryPendingFlag(false);
+          setSession(null);
           syncedUserIdRef.current = null;
           syncInFlightRef.current = null;
           setBackendProfile(null);
@@ -320,6 +372,22 @@ export function AuthPage() {
           setSyncError('');
           return;
         }
+
+        if (
+          event === 'PASSWORD_RECOVERY' ||
+          recoveryModeRef.current ||
+          readRecoveryPendingFlag()
+        ) {
+          recoveryModeRef.current = true;
+          writeRecoveryPendingFlag(true);
+          setRecoveryVerified(true);
+          setEmail((prev) => prev || nextSession.user.email || '');
+          setSession(null);
+          setView('reset-password');
+          return;
+        }
+
+        setSession(nextSession);
         if (
           !explicitAuthRef.current &&
           syncedUserIdRef.current !== nextSession.user.id
@@ -342,6 +410,14 @@ export function AuthPage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [resendCooldown]);
+
+  useEffect(() => {
+    if (recoveryCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setRecoveryCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [recoveryCooldown]);
 
   const switchMode = (nextView: 'login' | 'signup' | 'forgot') => {
     setErrorMessage('');
@@ -581,26 +657,224 @@ export function AuthPage() {
       return;
     }
 
-    const cleanEmail = email.trim();
-    if (!cleanEmail) {
-      setErrorMessage('Enter your account email address.');
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMessage('Enter the valid email address linked to your account.');
       return;
     }
 
     setLoading(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-      redirectTo: `${window.location.origin}/auth?mode=login`,
-    });
-    setLoading(false);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail);
+      if (error) {
+        const status = (error as { status?: number }).status;
+        const msg = error.message.toLowerCase();
+        if (status === 429 || msg.includes('rate limit') || msg.includes('seconds')) {
+          setErrorMessage(error.message);
+          return;
+        }
+        if (msg.includes('network') || msg.includes('fetch')) {
+          throw error;
+        }
+      }
 
-    if (error) {
-      setErrorMessage(error.message);
+      setEmail(cleanEmail);
+      setRecoveryOtp('');
+      setRecoveryVerified(false);
+      setRecoveryCooldown(RECOVERY_RESEND_COOLDOWN_SECONDS);
+      setInfoMessage(
+        `If an account exists for ${cleanEmail}, check your inbox for a ${RECOVERY_OTP_LENGTH}-digit reset code.`
+      );
+      setView('forgot-otp');
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not send a password reset code right now.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyRecoveryOtp = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErrorMessage('');
+    setInfoMessage('');
+
+    if (!supabase) return;
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanToken = recoveryOtp.replace(/\D/g, '').trim();
+    if (cleanToken.length !== RECOVERY_OTP_LENGTH) {
+      setErrorMessage(
+        `Enter the ${RECOVERY_OTP_LENGTH}-digit reset code from your email.`
+      );
       return;
     }
 
-    setInfoMessage(
-      `If an account exists for ${cleanEmail}, a password reset message is on its way.`
-    );
+    setLoading(true);
+    explicitAuthRef.current = true;
+    recoveryModeRef.current = true;
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanToken,
+        type: 'recovery',
+      });
+
+      if (error) {
+        recoveryModeRef.current = false;
+        writeRecoveryPendingFlag(false);
+        setErrorMessage(error.message);
+        return;
+      }
+
+      if (!data.session) {
+        recoveryModeRef.current = false;
+        writeRecoveryPendingFlag(false);
+        setErrorMessage('Could not start recovery session. Please request a new code.');
+        return;
+      }
+
+      writeRecoveryPendingFlag(true);
+      setRecoveryVerified(true);
+      setRecoveryOtp('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setShowNewPassword(false);
+      setShowConfirmNewPassword(false);
+      setSession(null);
+      setInfoMessage('Code verified. Choose a new password for your account.');
+      setView('reset-password');
+    } finally {
+      explicitAuthRef.current = false;
+      setLoading(false);
+    }
+  };
+
+  const handleResendRecoveryOtp = async () => {
+    if (!supabase || recoveryCooldown > 0 || loading) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) return;
+
+    setErrorMessage('');
+    setInfoMessage('');
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail);
+      if (error) {
+        const status = (error as { status?: number }).status;
+        const msg = error.message.toLowerCase();
+        if (status === 429 || msg.includes('rate limit') || msg.includes('seconds')) {
+          setErrorMessage(error.message);
+          return;
+        }
+        if (msg.includes('network') || msg.includes('fetch')) {
+          throw error;
+        }
+      }
+
+      setRecoveryOtp('');
+      setRecoveryCooldown(RECOVERY_RESEND_COOLDOWN_SECONDS);
+      setInfoMessage(
+        `If an account exists for ${cleanEmail}, a fresh ${RECOVERY_OTP_LENGTH}-digit code is on its way.`
+      );
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not resend reset code right now.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdatePassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErrorMessage('');
+    setInfoMessage('');
+
+    if (!supabase) return;
+    if (!recoveryVerified && !readRecoveryPendingFlag()) {
+      setView('forgot');
+      return;
+    }
+    if (newPassword.length < RECOVERY_MIN_PASSWORD_LENGTH) {
+      setErrorMessage(
+        `Use at least ${RECOVERY_MIN_PASSWORD_LENGTH} characters for your new password.`
+      );
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setErrorMessage('Make sure both new password fields match.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (error) {
+        setErrorMessage(error.message);
+        return;
+      }
+
+      await supabase.auth.signOut({ scope: 'others' }).catch(() => {});
+
+      recoveryModeRef.current = false;
+      writeRecoveryPendingFlag(false);
+      setRecoveryVerified(false);
+      setRecoveryOtp('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPassword('');
+
+      const { data: sessionData } = await supabase.auth.getSession();
+      const params = new URLSearchParams(searchParams);
+      params.set('mode', 'login');
+      setSearchParams(params, { replace: true });
+
+      if (sessionData.session) {
+        setSession(sessionData.session);
+        setInfoMessage(
+          'Your password has been updated and other sessions were signed out.'
+        );
+        await syncBackendSession(sessionData.session, undefined, false);
+      } else {
+        setSession(null);
+        setInfoMessage('Password updated. Sign in with your new password.');
+        setView('login');
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Could not update your password. Please try again.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancelRecovery = async () => {
+    setErrorMessage('');
+    setInfoMessage('');
+    setRecoveryOtp('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setRecoveryVerified(false);
+    const hadRecoverySession = recoveryModeRef.current || readRecoveryPendingFlag();
+    recoveryModeRef.current = false;
+    writeRecoveryPendingFlag(false);
+    if (hadRecoverySession && supabase) {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    }
+    setSession(null);
+    switchMode('login');
   };
 
   const handleSignOut = async () => {
@@ -615,6 +889,8 @@ export function AuthPage() {
     setSyncError('');
     setPassword('');
     setOtpToken('');
+    setInfoMessage('');
+    setErrorMessage('');
   };
 
   const activeMeta = AUTH_ROLE_META[role];
@@ -737,6 +1013,13 @@ export function AuthPage() {
                 Welcome, {displayName}
               </h2>
               <p className="mt-1 text-sm text-[#4B5563]">{session.user.email}</p>
+
+              {infoMessage && (
+                <div className="mt-4 flex items-start gap-2 rounded-lg border border-[#D1FAE5] bg-[#ECFDF5] p-3 text-xs font-medium text-[#047857]">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{infoMessage}</span>
+                </div>
+              )}
 
               {syncStatus === 'error' && syncError && (
                 <div className="mt-4 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs leading-relaxed text-[#92400E]">
@@ -1254,7 +1537,7 @@ export function AuthPage() {
                       Reset your password
                     </h2>
                     <p className="mt-1 text-sm text-[#4B5563]">
-                      Enter your account email and we will send reset instructions.
+                      Enter your account email and we will send a {RECOVERY_OTP_LENGTH}-digit verification code.
                     </p>
                   </div>
 
@@ -1279,9 +1562,10 @@ export function AuthPage() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="inline-flex min-h-[48px] w-full items-center justify-center rounded-lg bg-[#0B0F19] px-5 text-sm font-semibold text-white disabled:opacity-60"
+                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#0B0F19] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1F2937] disabled:opacity-60"
                   >
-                    {loading ? 'Sending...' : 'Send reset email'}
+                    {loading ? 'Sending...' : 'Send 6-digit code'}
+                    {!loading && <ArrowRight className="h-4 w-4" />}
                   </button>
 
                   <button
@@ -1290,6 +1574,169 @@ export function AuthPage() {
                     className="text-xs font-semibold text-[#4B5563] hover:text-[#0B0F19]"
                   >
                     &lt;- Back to sign in
+                  </button>
+                </form>
+              )}
+
+              {view === 'forgot-otp' && (
+                <form onSubmit={handleVerifyRecoveryOtp} className="space-y-4" noValidate>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#D1FAE5] bg-[#ECFDF5] text-[#059669]">
+                    <KeyRound className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-bold tracking-[-0.025em] text-[#0B0F19]">
+                      Enter reset code
+                    </h2>
+                    <p className="mt-1 text-sm text-[#4B5563]">
+                      Type the {RECOVERY_OTP_LENGTH}-digit code sent to <span className="font-semibold">{email}</span>.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="recovery-otp-code"
+                      className="block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4B5563]"
+                    >
+                      6-digit reset code
+                    </label>
+                    <input
+                      id="recovery-otp-code"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={RECOVERY_OTP_LENGTH}
+                      value={recoveryOtp}
+                      onChange={(e) =>
+                        setRecoveryOtp(e.target.value.replace(/\D/g, '').slice(0, RECOVERY_OTP_LENGTH))
+                      }
+                      placeholder="000000"
+                      className="mt-1.5 min-h-[52px] w-full rounded-lg border border-[#0B0F19] bg-[#F8F9FA] px-4 text-center font-mono text-2xl font-bold tracking-[0.35em] text-[#0B0F19] focus:outline-none"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="inline-flex min-h-[48px] w-full items-center justify-center rounded-lg bg-[#0B0F19] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1F2937] disabled:opacity-60"
+                  >
+                    {loading ? 'Verifying...' : 'Verify reset code'}
+                  </button>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMessage('');
+                        setInfoMessage('');
+                        setRecoveryOtp('');
+                        setView('forgot');
+                      }}
+                      className="font-semibold text-[#4B5563] hover:text-[#0B0F19]"
+                    >
+                      &lt;- Change email
+                    </button>
+                    <button
+                      type="button"
+                      disabled={recoveryCooldown > 0 || loading}
+                      onClick={() => void handleResendRecoveryOtp()}
+                      className="font-semibold text-[#059669] disabled:text-[#94A3B8]"
+                    >
+                      {recoveryCooldown > 0 ? `Resend in ${recoveryCooldown}s` : 'Resend code'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {view === 'reset-password' && (
+                <form onSubmit={handleUpdatePassword} className="space-y-4" noValidate>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#D1FAE5] bg-[#ECFDF5] text-[#059669]">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-bold tracking-[-0.025em] text-[#0B0F19]">
+                      Set new password
+                    </h2>
+                    <p className="mt-1 text-sm text-[#4B5563]">
+                      Create a new password with at least {RECOVERY_MIN_PASSWORD_LENGTH} characters.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="reset-new-password"
+                      className="block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4B5563]"
+                    >
+                      New password
+                    </label>
+                    <div className="relative mt-1.5">
+                      <input
+                        id="reset-new-password"
+                        type={showNewPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Minimum 8 characters"
+                        className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 pr-11 text-sm text-[#0B0F19] focus:border-[#0B0F19] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword((prev) => !prev)}
+                        className="absolute right-0 top-0 flex h-[44px] w-11 items-center justify-center text-[#64748B] hover:text-[#0B0F19]"
+                        aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="reset-confirm-password"
+                      className="block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#4B5563]"
+                    >
+                      Confirm new password
+                    </label>
+                    <div className="relative mt-1.5">
+                      <input
+                        id="reset-confirm-password"
+                        type={showConfirmNewPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        value={confirmNewPassword}
+                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                        placeholder="Re-enter new password"
+                        className="min-h-[44px] w-full rounded-lg border border-[#D1D5DB] bg-white px-3.5 pr-11 text-sm text-[#0B0F19] focus:border-[#0B0F19] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmNewPassword((prev) => !prev)}
+                        className="absolute right-0 top-0 flex h-[44px] w-11 items-center justify-center text-[#64748B] hover:text-[#0B0F19]"
+                        aria-label={showConfirmNewPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showConfirmNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    {confirmNewPassword.length > 0 && confirmNewPassword !== newPassword && (
+                      <p className="mt-1.5 text-xs font-medium text-[#DC2626]">
+                        Passwords do not match
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#0B0F19] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1F2937] disabled:opacity-60"
+                  >
+                    {loading ? 'Updating...' : 'Update password'}
+                    {!loading && <ArrowRight className="h-4 w-4" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleCancelRecovery()}
+                    className="text-xs font-semibold text-[#4B5563] hover:text-[#0B0F19]"
+                  >
+                    Cancel and return to sign in
                   </button>
                 </form>
               )}
