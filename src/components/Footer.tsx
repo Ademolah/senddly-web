@@ -1,15 +1,22 @@
 import { Link } from 'react-router-dom';
-import { BrandMark } from './BrandMark';
+import senddlyNavbarLogo from '/images/Senddly-Navbar-07.png';
+
+
 
 export function Footer() {
+ 
   return (
     <footer className="border-t border-[#E5E7EB] bg-white px-4 py-14 sm:px-6 lg:px-10">
       <div className="mx-auto max-w-7xl">
         <div className="grid grid-cols-2 gap-10 md:grid-cols-12">
           <div className="col-span-2 md:col-span-4">
             <Link to="/">
-              <BrandMark />
-            </Link>
+              <img
+                src={senddlyNavbarLogo}
+                alt="Senddly"
+                className="h-8 w-auto object-contain"
+              />
+        </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-[#4B5563]">
               Verified parcel dispatch across Lagos, Abuja, and Port Harcourt with upfront
               pricing and confirmed doorstep delivery.
