@@ -667,15 +667,8 @@ export function AuthPage() {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail);
       if (error) {
-        const status = (error as { status?: number }).status;
-        const msg = error.message.toLowerCase();
-        if (status === 429 || msg.includes('rate limit') || msg.includes('seconds')) {
-          setErrorMessage(error.message);
-          return;
-        }
-        if (msg.includes('network') || msg.includes('fetch')) {
-          throw error;
-        }
+        setErrorMessage(error.message || 'Could not send a password reset code right now.');
+        return;
       }
 
       setEmail(cleanEmail);
@@ -764,15 +757,8 @@ export function AuthPage() {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail);
       if (error) {
-        const status = (error as { status?: number }).status;
-        const msg = error.message.toLowerCase();
-        if (status === 429 || msg.includes('rate limit') || msg.includes('seconds')) {
-          setErrorMessage(error.message);
-          return;
-        }
-        if (msg.includes('network') || msg.includes('fetch')) {
-          throw error;
-        }
+        setErrorMessage(error.message || 'Could not send a password reset code right now.');
+        return;
       }
 
       setRecoveryOtp('');
